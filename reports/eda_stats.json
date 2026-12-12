@@ -67,14 +67,14 @@
     "0.99": 100.0,
     "0.999": 432.0
   },
-  "panel_zero_share_all_days": 0.5796421223268283,
-  "panel_zero_share_open_days": 0.4842319461444308,
+  "panel_zero_share_all_days": 0.5850396252541025,
+  "panel_zero_share_open_days": 0.4908545401966455,
   "daily_sku_sales_quantiles_pos": {
-    "0.5": 8.0,
+    "0.5": 7.0,
     "0.9": 48.0,
-    "0.99": 224.0
+    "0.99": 220.0
   },
-  "daily_sku_sales_skew_pos": 19.467893600463867,
+  "daily_sku_sales_skew_pos": 19.89266586303711,
   "skus_for_80pct_revenue": 835,
   "n_skus_with_sales": 3786,
   "uk_revenue_share": 0.8471277531209578,
@@ -91,9 +91,9 @@
     "United Kingdom": 467.1
   },
   "price_slope": {
-    "n_skus": 1048,
-    "median": -1.9560793194890835,
-    "share_negative": 0.9866412213740458
+    "n_skus": 1065,
+    "median": -1.955217088399731,
+    "share_negative": 0.984037558685446
   },
   "corr_line_price_qty_spearman": -0.4058736806543113,
   "bank_holidays_in_data": {
@@ -110,18 +110,18 @@
   "mean_units_day_after_holiday": 11707.2001953125,
   "mean_units_open_day": 17514.01953125,
   "adi_quantiles": {
-    "0.1": 1.270545847595028,
-    "0.5": 2.188679245283019,
-    "0.9": 3.462686567164179
+    "0.1": 1.2758620689655173,
+    "0.5": 2.1511627906976742,
+    "0.9": 3.3636363636363638
   },
   "cv2_quantiles": {
-    "0.1": 0.8693332076072693,
-    "0.5": 2.036874771118164,
-    "0.9": 5.898683261871341
+    "0.1": 0.8463311628747968,
+    "0.5": 1.9201284087737736,
+    "0.9": 5.3431621958376905
   },
   "volume_tier_counts": {
-    "high": 359,
-    "medium": 358,
-    "low": 358
+    "low": 365,
+    "high": 364,
+    "medium": 363
   }
 }

@@ -64,8 +64,9 @@ WAPE is around 1 because the errors are measured on daily SKU-level demand that 
 - **RQ1:** the learned global models (LSTM, RF, LightGBM, XGBoost) have lower WRMSSE than AutoARIMA and the
   baselines. The gain sits mainly at the **aggregate** levels: WRMSSE at the total level is 0.520 for LSTM vs
   0.656 for AutoARIMA, while at the SKU level it is 0.834 vs 0.835. On the daily revenue-weighted loss, LSTM is
-  significantly better than AutoARIMA and the moving average (DM, Holm p = 0.015 and 0.006). The four learned
-  models do **not** differ significantly from each other. **Per SKU the picture reverses:** on per-SKU RMSSE,
+  significantly better than AutoARIMA and the moving average (DM, Holm p = 0.015 and 0.006). Random Forest,
+  LightGBM and XGBoost are not significantly different from those two, and the four learned models do **not**
+  differ significantly from each other. **Per SKU the picture reverses:** on per-SKU RMSSE,
   LSTM is significantly *worse* than XGBoost, the moving average, LightGBM and AutoARIMA (Wilcoxon, Holm). These
   are small effects, with |rank-biserial r| ≤ 0.18. Only XGBoost and the moving average beat AutoARIMA per SKU
   (r = −0.07 and −0.10).
@@ -309,7 +310,8 @@ Project logs: [PROGRESS_LOG.md](PROGRESS_LOG.md), [DECISION_LOG.md](DECISION_LOG
 - **Metric:** WRMSSE is adapted to three levels, so the scores cannot be compared with official M5 results.
 - **Models**
   - Tuning used small grids on two validation origins.
-  - On most origins the LSTM's early stopping chose epoch 1, so its result may depend on training settings.
+  - The LSTM was refitted for only 1–2 epochs at four of the five origins (validation loss was lowest after
+    epoch 1), so its result may depend on training settings.
   - All models produce point forecasts only.
 - **Inventory**
   - The inventory parameters are assumptions.
