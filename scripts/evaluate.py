@@ -96,10 +96,13 @@ def main() -> None:
     FIG = resolve_path(cfg["paths"]["figures_dir"])
     H = cfg["experiment"]["horizon"]
 
+    preds_all, scales, runs, extras, rcfg = load_run(args.tag)
     panel = load_panel()
+    in_run = set(preds_all["sku"].unique())
+    if len(in_run) < panel.n_skus:  # development runs on a SKU subset
+        panel = panel.select([s for s in panel.sku_ids if s in in_run])
     levels = level_groups(panel)
     onehots = [S.onehot(g) for g in levels.values()]
-    preds_all, scales, runs, extras, rcfg = load_run(args.tag)
     split = rcfg["split"]
     test_o, val_o = [int(o) for o in split["test"]], [int(o) for o in split["validation"]]
     meta = panel.meta
@@ -197,9 +200,10 @@ def main() -> None:
 
     # ---- D. Wilcoxon (per-SKU RMSSE, pooled SKU-origins) & Friedman ---------------------
     pooled = rmsse_df.assign(sku=rmsse_df["sku"] + "@" + rmsse_df["origin"].astype(str), origin=0)
-    w_arima = wilcoxon_vs(pooled, "arima", 0)
+    ref = "arima" if "arima" in models else "seasonal_naive"  # strongest classical reference
+    w_ref = wilcoxon_vs(pooled, ref, 0)
     w_best = wilcoxon_vs(pooled, best, 0)
-    w_arima.to_csv(OUT / "wilcoxon_vs_arima.csv", index=False)
+    w_ref.to_csv(OUT / f"wilcoxon_vs_{ref}.csv", index=False)
     w_best.to_csv(OUT / f"wilcoxon_vs_{best}.csv", index=False)
     piv = pooled.pivot(index="sku", columns="model", values="RMSSE").dropna()
     fr = sps.friedmanchisquare(*[piv[c] for c in piv.columns])
@@ -351,7 +355,7 @@ def main() -> None:
                 dy = min(dy, pdy - 11)
         placed.append((c, w, dy))
         ax.annotate(model_label(m), (c, w), fontsize=8, xytext=(6, dy), textcoords="offset points", color=TEXT2)
-    ax.set_xscale("symlog", linthresh=0.1); ax.set_xlabel("Fit + predict time per origin (s, symlog)")
+    ax.set_xscale("symlog", linthresh=0.1); ax.margins(x=0.12); ax.set_xlabel("Fit + predict time per origin (s, symlog)")
     ax.set_ylabel("WRMSSE (test mean)"); ax.set_title("Accuracy vs computational cost")
     fig.savefig(FIG / "12_accuracy_vs_cost.png"); plt.close(fig)
 
@@ -436,8 +440,8 @@ def main() -> None:
                     ["pair", "dm_weighted", "p_w", "dm_total", "p_t", "T"], 2),
           "\nNegative statistic = first model has lower loss. `weighted`: revenue-weighted scaled squared error of the SKUs; "
           "`total`: scaled squared error of the aggregate series. Open days of the three test windows, Newey-West lag 7.\n",
-          "## 4. Wilcoxon signed-rank on per-SKU RMSSE vs AutoARIMA (pooled SKU-origins, Holm)\n",
-          fmt_table(w_arima, ["model", "median_diff", "share_better", "p_value", "p_holm", "n"], 4),
+          f"## 4. Wilcoxon signed-rank on per-SKU RMSSE vs {model_label(ref)} (pooled SKU-origins, Holm)\n",
+          fmt_table(w_ref, ["model", "median_diff", "share_better", "p_value", "p_holm", "n"], 4),
           f"\nFriedman test: χ² = {fr.statistic:.1f}, p = {fr.pvalue:.2e}, n = {len(piv)}. Mean ranks: "
           + ", ".join(f"{k} {v:.2f}" for k, v in ranks.items()) + "\n",
           "## 5. Horizon\n", "WRMSSE over the first H days of each 28-day forecast:\n",

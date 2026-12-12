@@ -14,7 +14,7 @@ def set_seed(seed: int) -> None:
     os.environ["PYTHONHASHSEED"] = str(seed)
     # torch is seeded only if already imported: importing it here would load its
     # bundled OpenMP runtime, which crashes LightGBM/XGBoost in the same process
-    # (see ISSUES_AND_SOLUTIONS.md, ISSUE-005).
+    # (see ISSUES_LOG.md, ISSUE-005).
     import sys
 
     if "torch" in sys.modules:

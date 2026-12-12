@@ -78,6 +78,9 @@ def main() -> None:
     preds = pd.concat([pd.read_parquet(f) for f in run_dir.glob("predictions_*.parquet")], ignore_index=True)
     preds["model"] = preds["model"].astype(str)
     preds["sku"] = preds["sku"].astype(str)
+    in_run = set(preds["sku"].unique())
+    if len(in_run) < panel.n_skus:  # development runs on a SKU subset
+        panel = panel.select([s for s in panel.sku_ids if s in in_run])
     models = [m for m in MAIN_MODELS if m in preds["model"].unique()]
     sku_pos = {s: i for i, s in enumerate(panel.sku_ids)}
     F = {}

@@ -11,7 +11,7 @@ Status: [COMPLETED] [IN PROGRESS] [BLOCKED] [PENDING]
 - Pemeriksaan Kaggle MCP: tool `download_competition_data_files`, `download_competition_data_file`, `list_competition_data_files` tersedia.
 - Inisialisasi git (`main`), struktur direktori, `.venv` Python 3.12.13 via `uv` + paket inti (pandas, numpy, pyarrow, pyyaml, matplotlib, pytest).
 
-**File dibuat**: `PROJECT_PLAN.md`, `PROGRESS_LOG.md`, `ISSUES_AND_SOLUTIONS.md`, `DECISION_LOG.md`, `.gitignore`, struktur `src/ app/ data/ tests/ ...`
+**File dibuat**: `PROJECT_PLAN.md`, `PROGRESS_LOG.md`, `ISSUES_LOG.md`, `DECISION_LOG.md`, `.gitignore`, struktur `src/ app/ data/ tests/ ...`
 
 **Hasil**: Environment siap; arsitektur dan roadmap tersusun.
 
