@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Data (M5 is subject to Kaggle competition rules - never commit)
+data/raw/*
+data/interim/*
+data/processed/*
+!data/**/.gitkeep
+*.csv
+*.parquet
+*.zip
+
+# Models & experiment artefacts
+models/
+mlruns/
+mlartifacts/
+experiments/runs/
+*.pkl
+*.joblib
+*.pt
+*.db
+*.sqlite
+
+# Secrets
+.env
+kaggle.json
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Local artifacts
+artifacts/
+mlflow.db
+
+# Small, reviewable result tables are versioned
+!experiments/results/
+!experiments/results/*.csv

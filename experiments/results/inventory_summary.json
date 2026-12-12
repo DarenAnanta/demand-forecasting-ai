@@ -1,0 +1,301 @@
+{
+  "tag": "main",
+  "service_level": 0.95,
+  "origins_simulated": [
+    "2011-10-13",
+    "2011-11-10"
+  ],
+  "assumptions": {
+    "lead_time_days": 3,
+    "review_period_days": 7,
+    "service_level": 0.95,
+    "unit_cost_ratio": 0.6,
+    "holding_cost_rate_annual": 0.25,
+    "ordering_cost": 15.0,
+    "stockout_penalty_ratio": 0.5,
+    "initial_cover_days": 7,
+    "overstock_cover_days": 21,
+    "service_level_grid": [
+      0.8,
+      0.9,
+      0.95,
+      0.98,
+      0.99
+    ]
+  },
+  "pooled": [
+    {
+      "policy": "forecast_random_forest",
+      "total_cost": 188592.57037808694,
+      "holding_cost": 7745.097270113745,
+      "ordering_cost": 124080.0,
+      "stockout_cost": 56767.47310797319,
+      "lost_units": 63765.499950408936,
+      "fill_rate": 0.908821550303526,
+      "stockout_day_rate": 0.04510006867349148,
+      "avg_inventory_value": 201925.7502565369,
+      "overstock_day_share": 0.41938538205980064,
+      "n_orders": 8272.0,
+      "cost_vs_baseline_pct": -6.596657550168938
+    },
+    {
+      "policy": "forecast_seasonal_naive",
+      "total_cost": 193253.49695495522,
+      "holding_cost": 8076.655058810047,
+      "ordering_cost": 118320.0,
+      "stockout_cost": 66856.8418961452,
+      "lost_units": 71795.24998140335,
+      "fill_rate": 0.8971581770732382,
+      "stockout_day_rate": 0.08073291555047035,
+      "avg_inventory_value": 210569.93546183337,
+      "overstock_day_share": 0.3438372093023256,
+      "n_orders": 7888.0,
+      "cost_vs_baseline_pct": -4.288262684348021
+    },
+    {
+      "policy": "forecast_lstm",
+      "total_cost": 195232.58883069313,
+      "holding_cost": 6614.792290658894,
+      "ordering_cost": 127650.0,
+      "stockout_cost": 60967.79654003422,
+      "lost_units": 67916.74997186661,
+      "fill_rate": 0.9030147018524373,
+      "stockout_day_rate": 0.05566949024796486,
+      "avg_inventory_value": 172457.0847207497,
+      "overstock_day_share": 0.36134551495016615,
+      "n_orders": 8510.0,
+      "cost_vs_baseline_pct": -3.308087294412798
+    },
+    {
+      "policy": "forecast_arima",
+      "total_cost": 196478.33155360929,
+      "holding_cost": 6343.639142247226,
+      "ordering_cost": 120180.0,
+      "stockout_cost": 69954.69241136205,
+      "lost_units": 75000.24996328354,
+      "fill_rate": 0.8930434117650106,
+      "stockout_day_rate": 0.07221238687634468,
+      "avg_inventory_value": 165387.73478001697,
+      "overstock_day_share": 0.3255813953488372,
+      "n_orders": 8012.0,
+      "cost_vs_baseline_pct": -2.691114240173953
+    },
+    {
+      "policy": "forecast_moving_average",
+      "total_cost": 197500.9137679031,
+      "holding_cost": 6514.959874751858,
+      "ordering_cost": 118965.0,
+      "stockout_cost": 72020.95389315125,
+      "lost_units": 76617.49995040894,
+      "fill_rate": 0.8909025071858274,
+      "stockout_day_rate": 0.08772679418325424,
+      "avg_inventory_value": 169854.3110203163,
+      "overstock_day_share": 0.3014285714285715,
+      "n_orders": 7931.0,
+      "cost_vs_baseline_pct": -2.184664826216065
+    },
+    {
+      "policy": "forecast_xgboost",
+      "total_cost": 200949.21500281594,
+      "holding_cost": 6126.707948384945,
+      "ordering_cost": 120720.0,
+      "stockout_cost": 74102.50705443099,
+      "lost_units": 86407.49992132187,
+      "fill_rate": 0.8746774747235567,
+      "stockout_day_rate": 0.07151645421981812,
+      "avg_inventory_value": 159732.0286543218,
+      "overstock_day_share": 0.33382059800664454,
+      "n_orders": 8048.0,
+      "cost_vs_baseline_pct": -0.4768411273872508
+    },
+    {
+      "policy": "forecast_lightgbm",
+      "total_cost": 201498.66043167817,
+      "holding_cost": 6076.027969057509,
+      "ordering_cost": 121965.0,
+      "stockout_cost": 73457.63246262069,
+      "lost_units": 84889.49993467331,
+      "fill_rate": 0.8770873411492425,
+      "stockout_day_rate": 0.07197922468185425,
+      "avg_inventory_value": 158410.72919328505,
+      "overstock_day_share": 0.32978405315614623,
+      "n_orders": 8131.0,
+      "cost_vs_baseline_pct": -0.20471991154811242
+    },
+    {
+      "policy": "baseline_ma28",
+      "total_cost": 201912.01452922742,
+      "holding_cost": 6228.455084330148,
+      "ordering_cost": 118305.0,
+      "stockout_cost": 77378.55944489728,
+      "lost_units": 81301.99995803833,
+      "fill_rate": 0.8843333075639885,
+      "stockout_day_rate": 0.09868096560239792,
+      "avg_inventory_value": 162384.72184146452,
+      "overstock_day_share": 0.27730897009966776,
+      "n_orders": 7887.0,
+      "cost_vs_baseline_pct": 0.0
+    },
+    {
+      "policy": "forecast_naive",
+      "total_cost": 204157.59442001805,
+      "holding_cost": 11209.196983783724,
+      "ordering_cost": 118095.0,
+      "stockout_cost": 74853.39743623431,
+      "lost_units": 86083.25000619888,
+      "fill_rate": 0.876813586917324,
+      "stockout_day_rate": 0.11727211624383926,
+      "avg_inventory_value": 292239.77850578993,
+      "overstock_day_share": 0.3382225913621263,
+      "n_orders": 7873.0,
+      "cost_vs_baseline_pct": 1.112157637586031
+    }
+  ],
+  "spearman_wrmsse_vs_total_cost": {
+    "rho": 0.5000000000000001,
+    "p": 0.20703124999999997,
+    "n_models": 8
+  },
+  "spearman_wrmsse_vs_fill_rate": {
+    "rho": -0.523809523809524,
+    "p": 0.18272075053971482
+  },
+  "wilcoxon_vs_baseline": [
+    {
+      "policy": "forecast_naive",
+      "median_diff_cost": 0.43372745236305477,
+      "share_cheaper": 0.4153488372093023,
+      "p_value": 6.5554817541642606e-24,
+      "p_holm": 5.2443854033314085e-23
+    },
+    {
+      "policy": "forecast_xgboost",
+      "median_diff_cost": -0.0729657526702141,
+      "share_cheaper": 0.5334883720930232,
+      "p_value": 5.0674331885462075e-08,
+      "p_holm": 3.547203231982345e-07
+    },
+    {
+      "policy": "forecast_lightgbm",
+      "median_diff_cost": -0.044527397441537886,
+      "share_cheaper": 0.5269767441860466,
+      "p_value": 0.00012280130659236485,
+      "p_holm": 0.0007368078395541891
+    },
+    {
+      "policy": "forecast_arima",
+      "median_diff_cost": -0.035963012335237465,
+      "share_cheaper": 0.5306976744186046,
+      "p_value": 0.00016314024472237207,
+      "p_holm": 0.0008157012236118604
+    },
+    {
+      "policy": "forecast_lstm",
+      "median_diff_cost": 0.00016027396672413374,
+      "share_cheaper": 0.4990697674418605,
+      "p_value": 0.0012519912401242326,
+      "p_holm": 0.00500796496049693
+    },
+    {
+      "policy": "forecast_random_forest",
+      "median_diff_cost": 0.06282739529871151,
+      "share_cheaper": 0.4646511627906977,
+      "p_value": 0.0030490560602418992,
+      "p_holm": 0.009147168180725697
+    },
+    {
+      "policy": "forecast_seasonal_naive",
+      "median_diff_cost": 0.0,
+      "share_cheaper": 0.4897674418604651,
+      "p_value": 0.011755445184272005,
+      "p_holm": 0.02351089036854401
+    },
+    {
+      "policy": "forecast_moving_average",
+      "median_diff_cost": 0.0,
+      "share_cheaper": 0.22651162790697674,
+      "p_value": 0.10242579247090729,
+      "p_holm": 0.10242579247090729
+    }
+  ],
+  "cost_at_matched_fill": [
+    {
+      "policy": "forecast_xgboost",
+      "fill_0.863": 206822.99188521956,
+      "fill_0.878": 199337.90508018996,
+      "fill_0.892": 191958.7072023117,
+      "fill_0.906": 184925.24445489794,
+      "mean_vs_baseline_pct": -2.831928078535273
+    },
+    {
+      "policy": "forecast_lightgbm",
+      "fill_0.863": 208657.46400125552,
+      "fill_0.878": 201130.50906190716,
+      "fill_0.892": 193743.2934507778,
+      "fill_0.906": 186392.06730266704,
+      "mean_vs_baseline_pct": -1.9783765288177158
+    },
+    {
+      "policy": "forecast_seasonal_naive",
+      "fill_0.863": 212319.43505854427,
+      "fill_0.878": 204169.79878148012,
+      "fill_0.892": 196105.86200020585,
+      "fill_0.906": 188154.99320914078,
+      "mean_vs_baseline_pct": -0.6348839651621918
+    },
+    {
+      "policy": "forecast_naive",
+      "fill_0.863": 210213.82870414364,
+      "fill_0.878": 203724.10221552162,
+      "fill_0.892": 197439.7791127887,
+      "fill_0.906": 191112.56844810877,
+      "mean_vs_baseline_pct": -0.41894377718387776
+    },
+    {
+      "policy": "forecast_random_forest",
+      "fill_0.863": 211855.2950279417,
+      "fill_0.878": 204360.4325335788,
+      "fill_0.892": 196914.42051797235,
+      "fill_0.906": 189747.9413435455,
+      "mean_vs_baseline_pct": -0.3708202991778875
+    },
+    {
+      "policy": "forecast_moving_average",
+      "fill_0.863": 213892.2530577594,
+      "fill_0.878": 205297.09653867,
+      "fill_0.892": 196787.76803495304,
+      "fill_0.906": 188212.10191575662,
+      "mean_vs_baseline_pct": -0.2081221007016243
+    },
+    {
+      "policy": "forecast_arima",
+      "fill_0.863": 213282.91289424885,
+      "fill_0.878": 205087.9552272882,
+      "fill_0.892": 197011.17947448656,
+      "fill_0.906": 189030.84211130286,
+      "mean_vs_baseline_pct": -0.18036686005351577
+    },
+    {
+      "policy": "baseline_ma28",
+      "fill_0.863": 214254.33728929292,
+      "fill_0.878": 205761.36297701678,
+      "fill_0.892": 197222.19697460212,
+      "fill_0.906": 188628.50839849262,
+      "mean_vs_baseline_pct": 0.0
+    },
+    {
+      "policy": "forecast_lstm",
+      "fill_0.863": 217550.861178198,
+      "fill_0.878": 209325.18709289428,
+      "fill_0.892": 201286.07294704532,
+      "fill_0.906": 193320.17565549357,
+      "mean_vs_baseline_pct": 1.9377766742660674
+    }
+  ],
+  "matched_fill_grid": [
+    0.8634,
+    0.8778,
+    0.8921,
+    0.9065
+  ]
+}

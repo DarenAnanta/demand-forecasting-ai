@@ -1,0 +1,32 @@
+{
+  "friedman_test_origin": {
+    "statistic": 1433.5660356409285,
+    "p_value": 2.1061968508602557e-305,
+    "n_skus": 1075,
+    "mean_rank": {
+      "lightgbm": 3.4651162790697674,
+      "lstm": 3.5767441860465117,
+      "xgboost": 3.6167441860465117,
+      "random_forest": 4.173023255813954,
+      "moving_average": 4.372093023255814,
+      "arima": 4.616279069767442,
+      "naive": 5.885116279069767,
+      "seasonal_naive": 6.294883720930232
+    }
+  },
+  "friedman_all_origins": {
+    "statistic": 3707.347629846945,
+    "p_value": 0.0,
+    "n_skus": 3225,
+    "mean_rank": {
+      "lightgbm": 3.4592248062015503,
+      "xgboost": 3.5764341085271316,
+      "lstm": 3.7466666666666666,
+      "moving_average": 4.334573643410852,
+      "arima": 4.44031007751938,
+      "random_forest": 4.529922480620155,
+      "naive": 5.728217054263566,
+      "seasonal_naive": 6.184651162790698
+    }
+  }
+}

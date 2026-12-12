@@ -1,0 +1,11 @@
+[server]
+# Bind to localhost only; docker-compose overrides this with --server.address 0.0.0.0 inside the container.
+address = "localhost"
+port = 8501
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#257de0"

@@ -1,0 +1,76 @@
+# Main configuration. All paths are relative to the project root.
+seed: 42
+
+paths:
+  raw_dir: data/raw/online_retail
+  raw_file: data/raw/online_retail/Online Retail.xlsx
+  interim_dir: data/interim
+  processed_dir: data/processed
+  artifacts_dir: artifacts
+  figures_dir: reports/figures
+
+data:
+  source_url: https://archive.ics.uci.edu/static/public/352/online+retail.zip
+  source_sha256: f5385cbb54bbebf7196389109c6b0621faab0c304e3702548165e71c84aede8b
+  # Last day (2011-12-09) only contains transactions until 12:50 -> partial, dropped.
+  end_date: "2011-12-08"
+  # Valid merchandise codes: 5 digits optionally followed by letters (e.g. 85123A).
+  product_code_regex: '^\d{5}[A-Za-z]{0,2}$'
+  panel_selection:
+    # Selection uses ONLY data before the first backtest origin (no look-ahead).
+    first_sale_before: "2011-03-01"
+    min_active_days: 60      # days with sales > 0 before the first origin
+    min_last_sale_after: "2011-08-15"   # still sold recently (before first origin)
+
+experiment:
+  horizon: 28
+  n_origins: 3
+  origin_step: 28
+  train_origin_step: 7   # spacing of training origins for global ML models
+  min_history: 56        # minimum history (days) before a training origin
+  horizon_buckets: [[1, 7], [8, 14], [15, 28]]
+  models: [naive, seasonal_naive, moving_average, arima, random_forest, xgboost, lightgbm, lstm]
+  mlflow_experiment: online-retail-forecasting
+
+models:
+  moving_average:
+    window: 28
+  arima:
+    season_length: 7
+  random_forest:
+    n_estimators: 200
+    max_depth: 14
+    min_samples_leaf: 20
+    max_features: 0.5
+    max_samples: 0.3
+    n_jobs: -1
+  xgboost:
+    n_estimators: 600
+    learning_rate: 0.03
+    max_depth: 7
+    subsample: 0.8
+    colsample_bytree: 0.8
+    min_child_weight: 10
+    objective: "reg:tweedie"
+    tweedie_variance_power: 1.3
+    n_jobs: -1
+  lightgbm:
+    n_estimators: 800
+    learning_rate: 0.03
+    num_leaves: 63
+    min_child_samples: 50
+    subsample: 0.8
+    subsample_freq: 1
+    colsample_bytree: 0.8
+    objective: tweedie
+    tweedie_variance_power: 1.3
+    n_jobs: -1
+    verbose: -1
+  lstm:
+    input_window: 56
+    hidden_size: 64
+    num_layers: 1
+    dropout: 0.0
+    epochs: 20
+    batch_size: 512
+    learning_rate: 0.001
