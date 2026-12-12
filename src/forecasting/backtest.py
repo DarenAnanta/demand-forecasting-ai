@@ -72,7 +72,7 @@ def run_backtest(
             met |= {f"WRMSSE_{k}": v for k, v in per_level.items()}
             run = {"model": name, "origin": int(o), "origin_date": str(panel.dates[o].date()), "horizon": horizon,
                    "n_skus": panel.n_skus, "train_time_s": t_fit, "infer_time_s": t_pred,
-                   "params": dict(model.params), "metrics": met}
+                   "params": dict(model.run_params), "metrics": met}
             runs.append(run)
             log.info("origin=%s model=%-15s WRMSSE=%.4f RMSSE=%.4f MAE=%.3f fit=%.1fs pred=%.1fs",
                      run["origin_date"], name, w, met["RMSSE"], met["MAE"], t_fit, t_pred)

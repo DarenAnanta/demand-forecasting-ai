@@ -13,7 +13,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from src.data.calendar import calendar_features
+from src.data.calendar import OperatingCalendar, calendar_features
 from src.data.panel import PanelData
 
 N_LAGS = 14
@@ -71,9 +71,10 @@ def same_weekday_features(Y: np.ndarray, o: int, h: int) -> dict[str, np.ndarray
     return {k: np.asarray(v, np.float32) for k, v in out.items()}
 
 
-def _rows_for_origin(panel: PanelData, o: int, horizons: range, target_dates: pd.DatetimeIndex, with_target: bool) -> pd.DataFrame:
+def _rows_for_origin(panel: PanelData, o: int, horizons: range, target_dates: pd.DatetimeIndex, with_target: bool,
+                     calendar: OperatingCalendar) -> pd.DataFrame:
     of = origin_features(panel.Y, panel.P, o)
-    cal = calendar_features(target_dates)
+    cal = calendar_features(target_dates, calendar.is_closed(target_dates))
     frames = []
     for i, h in enumerate(horizons):
         d = {**of, **same_weekday_features(panel.Y, o, h)}
@@ -90,6 +91,15 @@ def _rows_for_origin(panel: PanelData, o: int, horizons: range, target_dates: pd
 
 FEATURE_EXCLUDE = {"sku_idx", "origin", "target"}
 
+# Feature groups used by the ablation study (``drop_features`` of tree models).
+FEATURE_GROUPS: dict[str, tuple[str, ...]] = {
+    "lags": tuple(f"lag_{k}" for k in range(1, N_LAGS + 1)),
+    "same_weekday": tuple(f"sw_{k}" for k in range(1, N_SAME_WEEKDAY + 1)) + ("sw_mean",),
+    "price": ("price_28", "price_ratio_112"),
+    "calendar": ("dow", "dom", "month", "weekofyear", "is_holiday", "is_closed", "days_to_xmas"),
+    "seasonal_calendar": ("dom", "month", "weekofyear", "days_to_xmas"),
+}
+
 
 def feature_columns(df: pd.DataFrame) -> list[str]:
     """Model input columns (everything except identifiers and target)."""
@@ -104,11 +114,12 @@ def build_training_set(panel: PanelData, horizon: int, step: int, min_history: i
     past the end of the panel are dropped (never padded).
     """
     T = panel.n_days
+    cal = panel.operating_calendar()  # rules known at the forecast origin (end of ``panel``)
     frames = []
     for o in range(T - 2, min_history - 2, -step):
         hs = range(1, min(horizon, T - 1 - o) + 1)
         tdates = panel.dates[o + 1: o + 1 + len(hs)]
-        frames.append(_rows_for_origin(panel, o, hs, tdates, with_target=True))
+        frames.append(_rows_for_origin(panel, o, hs, tdates, with_target=True, calendar=cal))
     if not frames:
         raise ValueError("Panel too short for the requested min_history")
     return pd.concat(frames, ignore_index=True)
@@ -117,4 +128,5 @@ def build_training_set(panel: PanelData, horizon: int, step: int, min_history: i
 def build_prediction_set(panel: PanelData, horizon: int) -> pd.DataFrame:
     """Feature rows for forecasting ``horizon`` days after the panel's last day."""
     o = panel.n_days - 1
-    return _rows_for_origin(panel, o, range(1, horizon + 1), panel.future_dates(horizon), with_target=False)
+    return _rows_for_origin(panel, o, range(1, horizon + 1), panel.future_dates(horizon), with_target=False,
+                            calendar=panel.operating_calendar())

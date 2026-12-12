@@ -17,7 +17,9 @@ def load_panel(processed_dir: str | None = None) -> PanelData:
     long = pd.read_parquet(p / "panel.parquet")
     meta = pd.read_parquet(p / "sku_meta.parquet")
     long["StockCode"] = long["StockCode"].astype(str)
-    return PanelData.from_long(long, meta)
+    adj_path = p / "cancel_adjustments.parquet"
+    adj = pd.read_parquet(adj_path) if adj_path.exists() else None
+    return PanelData.from_long(long, meta, adj)
 
 
 def level_groups(panel: PanelData) -> dict[str, np.ndarray]:

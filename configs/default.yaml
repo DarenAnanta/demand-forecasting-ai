@@ -17,14 +17,19 @@ data:
   # Valid merchandise codes: 5 digits optionally followed by letters (e.g. 85123A).
   product_code_regex: '^\d{5}[A-Za-z]{0,2}$'
   panel_selection:
-    # Selection uses ONLY data before the first backtest origin (no look-ahead).
-    first_sale_before: "2011-03-01"
-    min_active_days: 60      # days with sales > 0 before the first origin
-    min_last_sale_after: "2011-08-15"   # still sold recently (before first origin)
+    # Selection uses ONLY data known at the earliest forecast origin (validation
+    # origins included) -> no look-ahead bias. Criteria are relative to that cutoff.
+    min_age_days: 140              # first sale at least 140 days before the cutoff
+    min_active_days: 50            # days with sales > 0 up to the cutoff
+    max_days_since_last_sale: 30   # still selling shortly before the cutoff
 
 experiment:
   horizon: 28
-  n_origins: 3
+  # Five rolling origins 28 days apart: the first two are VALIDATION origins
+  # (hyperparameter tuning + forecast-error history for inventory), the last
+  # three are TEST origins (final evaluation, never used for any choice).
+  n_validation_origins: 2
+  n_test_origins: 3
   origin_step: 28
   train_origin_step: 7   # spacing of training origins for global ML models
   min_history: 56        # minimum history (days) before a training origin
