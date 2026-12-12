@@ -1,38 +1,57 @@
 PY ?= .venv/bin/python
+TAG ?= v2
 
-.PHONY: setup data eda experiment experiment-dev evaluate inventory pipeline api dashboard test mlflow
+.PHONY: help setup data eda tune experiment ablation evaluate inventory pipeline api dashboard test lint sync-db mlflow docker-up docker-down
+
+help:             ## list targets
+	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ -/'
 
 setup:            ## create venv and install dependencies (requires uv; macOS: brew install libomp)
 	uv venv --python 3.12 .venv && uv pip install --python $(PY) -r requirements-dev.txt
 
-data:             ## download + preprocess
+data:             ## download (checksum-verified) + preprocess with validation
 	$(PY) scripts/download_data.py && $(PY) scripts/prepare_data.py
 
-eda:
+eda:              ## exploratory figures
 	$(PY) scripts/run_eda.py
 
-experiment-dev:   ## quick pipeline check: 100 SKUs, last origin
-	$(PY) scripts/run_experiments.py --n-skus 100 --origins -1 --tag dev_smoke --no-mlflow
+tune:             ## hyperparameter search on the 2 validation origins -> configs/tuned.yaml (~1.5 h on Apple M4)
+	$(PY) scripts/tune.py --models moving_average random_forest xgboost lightgbm && $(PY) scripts/tune.py --models lstm
 
-experiment:       ## full experiment (~25 min on Apple M4)
-	$(PY) scripts/run_experiments.py --tag main --save-models
+experiment:       ## 8 models x 5 origins, saves backtest + production models
+	$(PY) scripts/run_experiments.py --tag $(TAG) --save-models --refit-full
 
-evaluate:
-	$(PY) scripts/evaluate.py --tag main
+ablation:         ## ablation variants on the 3 test origins
+	$(PY) scripts/run_experiments.py --tag $(TAG)-ablation --split test --models naive_nocal moving_average_nocal arima_nocal lightgbm_no_calendar lightgbm_no_price lightgbm_no_same_weekday --no-mlflow
 
-inventory:
-	$(PY) scripts/run_inventory.py --tag main
+evaluate:         ## tables, statistical tests, figures -> experiments/results
+	$(PY) scripts/evaluate.py --tag $(TAG)
 
-pipeline: data eda experiment evaluate inventory
+inventory:        ## inventory policy simulation -> experiments/results
+	$(PY) scripts/run_inventory.py --tag $(TAG)
 
-api:
+pipeline: data experiment ablation evaluate inventory
+
+api:              ## FastAPI on :8000 (docs at /docs)
 	$(PY) -m uvicorn app.backend.main:app --port 8000
 
-dashboard:
+dashboard:        ## Streamlit on :8501 (needs the API)
 	$(PY) -m streamlit run app/frontend/app.py
 
-test:
-	$(PY) -m pytest -q
+test:             ## unit, integration, API and dashboard tests with coverage
+	$(PY) -m pytest -q --cov=src --cov=app --cov-report=term-missing:skip-covered
+
+lint:
+	$(PY) -m ruff check .
+
+sync-db:          ## copy run records of $(TAG) into the database (idempotent)
+	$(PY) scripts/sync_runs_to_db.py --tag $(TAG)
 
 mlflow:
 	$(PY) -m mlflow ui --backend-store-uri sqlite:///mlflow.db
+
+docker-up:        ## API + dashboard + PostgreSQL (run `make data experiment` first)
+	docker compose up -d --build
+
+docker-down:
+	docker compose down

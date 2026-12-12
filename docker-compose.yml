@@ -1,5 +1,6 @@
-# NOTE: written for portability; not tested on the development machine (Docker not installed there).
-# Prerequisite: run the pipeline locally first so ./data/processed and ./artifacts exist.
+# Tested with Docker Compose v5 on colima (see docs/DEPLOYMENT.md for the verification log).
+# Prerequisite: run the pipeline locally first so ./data/processed and ./artifacts exist
+# (they are mounted, not baked into the image).
 services:
   db:
     image: postgres:16
@@ -15,24 +16,33 @@ services:
 
   api:
     build: .
+    image: dfai:latest
     command: uvicorn app.backend.main:app --host 0.0.0.0 --port 8000
     environment:
       DATABASE_URL: postgresql+psycopg://dfai:${POSTGRES_PASSWORD:-change-me}@db:5432/dfai
       LOG_LEVEL: INFO
+      CORS_ORIGINS: http://localhost:8501,http://127.0.0.1:8501
     volumes:
       - ./data:/app/data:ro
-      - ./artifacts:/app/artifacts
-    ports: ["8000:8000"]
+      - ./artifacts:/app/artifacts:ro
+    ports: ["127.0.0.1:8000:8000"]
     depends_on:
       db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
 
   dashboard:
-    build: .
+    image: dfai:latest
     command: streamlit run app/frontend/app.py --server.port 8501 --server.address 0.0.0.0
     environment:
       API_URL: http://api:8000
-    ports: ["8501:8501"]
-    depends_on: [api]
+    ports: ["127.0.0.1:8501:8501"]
+    depends_on:
+      api: {condition: service_healthy}
 
 volumes:
   pgdata:

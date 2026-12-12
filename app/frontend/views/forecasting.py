@@ -1,3 +1,5 @@
+import datetime
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -45,7 +47,7 @@ def page():
     st.subheader("All models on this SKU (stored rolling-origin backtests)")
     bt = pd.DataFrame(get(f"/backtest/{sku}")["rows"])
     if len(bt):
-        odates = bt.groupby("origin").date.min().map(lambda d: (pd.Timestamp(d) - pd.Timedelta(days=1)).strftime("%Y-%m-%d"))
+        odates = pd.to_datetime(bt.groupby("origin").date.min()).map(lambda d: (d.date() - datetime.timedelta(days=1)).isoformat())
         origin = st.selectbox("Origin", sorted(bt.origin.unique()), index=len(bt.origin.unique()) - 1, format_func=lambda o: f"{odates[o]} (day {o})")
         b = bt[bt.origin == origin]
         present = set(b.model)
