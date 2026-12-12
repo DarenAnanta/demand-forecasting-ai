@@ -7,6 +7,10 @@ models:
     n_estimators: 800
     num_leaves: 31
     tweedie_variance_power: 1.5
+  lstm:
+    hidden_size: 64
+    input_window: 56
+    learning_rate: 0.001
   moving_average:
     window: 56
   random_forest:
@@ -29,6 +33,14 @@ selection:
     - '2011-07-21'
     - '2011-08-18'
     value: 0.7218174839145692
+  lstm:
+    default_value: 0.6696103561981384
+    metric: WRMSSE
+    n_trials: 4
+    validation_origins:
+    - '2011-07-21'
+    - '2011-08-18'
+    value: 0.6696103561981384
   moving_average:
     default_value: 0.7077147849467931
     metric: WRMSSE
