@@ -44,11 +44,23 @@ Grain: **satu baris per StockCode × hari** (kalender lengkap, hari tanpa penjua
 | `n_orders` | int16 | Jumlah faktur unik yang memuat SKU |
 | `price` | float32 | Harga rata-rata tertimbang = revenue/sales; NaN jika sales = 0 |
 
-`panel_all` = 3.786 SKU merchandise; `panel` = 1.075 SKU terpilih untuk pemodelan.
+`panel_all` = 3.786 SKU merchandise; `panel` = 1.092 SKU terpilih untuk pemodelan (v2). `sales` adalah versi **akhir** (semua pembatalan yang cocok sudah diterapkan); versi point-in-time per origin direkonstruksi dengan `cancel_adjustments.parquet`.
+
+## 3b. Penyesuaian point-in-time (`data/processed/cancel_adjustments.parquet`, v2)
+
+Satu baris per (SKU, hari penjualan, hari pembatalan) untuk penjualan yang kemudian dibatalkan (1.720 baris, SKU terpilih). `PanelData.truncate(o)` menambahkan kembali `units`/`revenue` untuk baris dengan `CancelDate > o`, sehingga model pada origin o hanya "melihat" pembatalan yang sudah terjadi.
+
+| Kolom | Tipe | Deskripsi |
+|---|---|---|
+| `StockCode` | str | SKU |
+| `Date` | datetime64 | Hari penjualan asli |
+| `CancelDate` | datetime64 | Hari pembatalan |
+| `units` | int64 | Unit yang dibatalkan |
+| `revenue` | float64 | Revenue yang dibatalkan (GBP) |
 
 ## 4. Metadata SKU (`data/processed/sku_meta.parquet`)
 
-Dihitung **hanya dari data sampai origin pertama (2011-09-15)**, pada hari toko buka.
+Dihitung **hanya dari data yang diketahui pada origin validasi pertama (2011-07-21)**, pada hari toko buka (v2; v1: 2011-09-15).
 
 | Kolom | Deskripsi |
 |---|---|
@@ -63,7 +75,7 @@ Dihitung **hanya dari data sampai origin pertama (2011-09-15)**, pada hari toko 
 
 ## 5. Fitur model (dibangun on-the-fly, `src/features/build.py`)
 
-Semua fitur demand/harga dihitung dari data **≤ origin**; fitur kalender menjelaskan tanggal target (diketahui di muka).
+Semua fitur demand/harga dihitung dari data **≤ origin** dalam versi point-in-time (pembatalan yang terjadi setelah origin belum diterapkan); fitur kalender menjelaskan tanggal target (diketahui di muka). Grup fitur untuk ablasi: `FEATURE_GROUPS` (`lags`, `same_weekday`, `price`, `calendar`, `seasonal_calendar`).
 
 | Grup | Fitur |
 |---|---|
@@ -72,5 +84,5 @@ Semua fitur demand/harga dihitung dari data **≤ origin**; fitur kalender menje
 | Hari-sama | `sw_1..sw_4` (4 hari terakhir dengan weekday sama dengan target), `sw_mean` |
 | Recency | `days_since_sale`, `age` |
 | Harga | `price_28`, `price_ratio_112` |
-| Kalender target | `dow`, `dom`, `month`, `weekofyear`, `is_holiday` (bank holiday UK), `is_saturday`, `days_to_xmas` |
+| Kalender target | `dow`, `dom`, `month`, `weekofyear`, `is_holiday` (bank holiday UK), `is_closed` (kalender operasional yang dipelajari ≤ origin; v1: `is_saturday`), `days_to_xmas` |
 | Horizon | `h` (1–28) |

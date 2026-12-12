@@ -86,3 +86,24 @@ Status: [COMPLETED] [IN PROGRESS] [BLOCKED] [PENDING]
 - Docker: tanpa `.dockerignore`; mode PostgreSQL membuat halaman Experiments kosong. Belum ada commit/CI.
 **Status tahap yang direvisi**: Tahap 7 (kalibrasi), 10 (deployment), 11 (paper) → [IN PROGRESS].
 **Skor rata-rata**: ≈ 69/100. **Berikutnya**: menunggu instruksi pengguna (rekomendasi P0-1 s.d. P0-4 di laporan audit).
+
+---
+
+## 2026-12-12 — v2 (MASTER EXECUTION PROMPT): perbaikan metodologi & engineering — [IN PROGRESS]
+
+Branch `fix/v2-methodology`; baseline v1 di-tag `v1-audit-baseline`; artefak v1 dicadangkan di `artifacts/backup_v1_2026-12-12/` (75 MB).
+
+**Selesai & diuji**
+- Data point-in-time: pembatalan dengan `CancelDate`, `truncate()` point-in-time, seleksi SKU as-of 2011-07-21 (1.092 SKU), validasi data di tiap tahap (ISSUE-015, D-022).
+- Kalender operasional dipelajari dari data, diterapkan ke semua model; baseline/AutoARIMA diestimasi pada hari buka (ISSUE-016, D-021).
+- Protokol 5 origin (2 validasi + 3 test), varian ablasi, LSTM v2, tuning terkontrol pada origin validasi (D-023–D-025). Hasil tuning: `configs/tuned.yaml`, log `experiments/tuning/`.
+- Evaluasi: DM (HAC + HLN, Holm), CI bootstrap SKU berpasangan, residual, horizon kumulatif 7/14/28, ablasi, aturan pemilihan model tetap (D-026, D-028).
+- Inventory: safety stock berbasis fill rate (normal & empiris), 3 window test, sensitivitas lead time & biaya (D-027).
+- App: layout model v2 (backtest/production), sinkronisasi DB saat start-up (ISSUE-017), endpoint manifest, CORS dibatasi; 7 halaman diperbarui; AppTest untuk 7 halaman masuk suite test.
+- Engineering: `.dockerignore`, Dockerfile non-root, compose dengan healthcheck, CI GitHub Actions (belum di-push → belum terverifikasi), ruff bersih, **perbaikan `.gitignore` yang membuat `src/models/` tidak ter-commit** (ISSUE-020).
+- Test: 76 lulus (unit, integrasi, API, dashboard).
+- Smoke run pipeline penuh (60 SKU, 4 model) → evaluate → inventory berhasil; output smoke tidak di-commit.
+
+**Sedang berjalan**: tuning LSTM → run final `v2` (8 model × 5 origin, model backtest + production) → run ablasi `v2-ablation` (3 origin test).
+**Berikutnya**: evaluate + inventory pada run final; uji Docker nyata (colima); notebook; README, paper (EN + penjelasan ID), FINAL_PROJECT_REPORT.md.
+**Jika sesi terputus**: cek `artifacts/logs/tune_lstm.log`, `artifacts/logs/run_v2.log` (baris terakhir `v2 exit N`), `artifacts/logs/run_v2_ablation.log`; lanjutkan dengan `make evaluate inventory TAG=v2`.
