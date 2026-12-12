@@ -89,7 +89,7 @@ Status: [COMPLETED] [IN PROGRESS] [BLOCKED] [PENDING]
 
 ---
 
-## 2026-12-12 — v2 (MASTER EXECUTION PROMPT): perbaikan metodologi & engineering — [IN PROGRESS]
+## 2026-12-12 — v2 (MASTER EXECUTION PROMPT): perbaikan metodologi & engineering — [COMPLETED, lanjut di entri 2026-12-13]
 
 Branch `fix/v2-methodology`; baseline v1 di-tag `v1-audit-baseline`; artefak v1 dicadangkan di `artifacts/backup_v1_2026-12-12/` (75 MB).
 
@@ -107,3 +107,34 @@ Branch `fix/v2-methodology`; baseline v1 di-tag `v1-audit-baseline`; artefak v1 
 **Sedang berjalan**: tuning LSTM → run final `v2` (8 model × 5 origin, model backtest + production) → run ablasi `v2-ablation` (3 origin test).
 **Berikutnya**: evaluate + inventory pada run final; uji Docker nyata (colima); notebook; README, paper (EN + penjelasan ID), FINAL_PROJECT_REPORT.md.
 **Jika sesi terputus**: cek `artifacts/logs/tune_lstm.log`, `artifacts/logs/run_v2.log` (baris terakhir `v2 exit N`), `artifacts/logs/run_v2_ablation.log`; lanjutkan dengan `make evaluate inventory TAG=v2`.
+
+---
+
+## 2026-12-13 — v2: hasil final, verifikasi aplikasi & Docker, dokumentasi, paper — [COMPLETED]
+
+**Eksperimen**
+- `evaluate.py --tag v2 --n-boot 500` (±85 s) dan `run_inventory.py --tag v2`. Tambahan: diagnostik lonjakan, fill rate per window, serta Wilcoxon dengan effect size rank-biserial dan arah.
+- Temuan baru: per SKU, LSTM signifikan **lebih buruk** daripada XGBoost/MA/LightGBM/AutoARIMA (efek kecil), walaupun WRMSSE-nya terendah.
+
+**Aplikasi**
+- API pada artefak nyata: 16 forecast identik dengan prediksi tersimpan (≤ 0,0005); semua endpoint 200; hari tutup = 0.
+- AppTest 7 halaman terhadap API live: 0 exception.
+- Screenshot baru via `scripts/take_screenshots.py` (CDP; ISSUE-025).
+
+**Docker** (colima): build OK; 76 test di image; stack db+api+dashboard healthy; 40 run tersinkron ke PostgreSQL (idempoten); forecast di container identik (ISSUE-022, `docs/DEPLOYMENT.md`).
+
+**CI**: langkah lint + test disimulasikan pada `git archive HEAD` di container `python:3.12` (ruff bersih, 77 lulus, coverage 77%). Workflow GitHub belum pernah berjalan (tidak ada remote).
+
+**Dokumentasi**
+- README ditulis ulang.
+- Diperbarui: `research/experimental_design.md`, `methodology.md`, `research_gap.md`.
+- Paper v2 (EN) + `paper_penjelasan_id.md`.
+- EDA dijalankan ulang pada panel v2 (`EDA_FINDINGS.md` diperbarui); notebook dieksekusi ulang (0 error).
+- `FINAL_REPORT.md` diarsipkan ke `docs/archive/`; CHANGELOG 2.0.0; `FINAL_PROJECT_REPORT.md` (skor ≈ 82/100).
+
+**QA**: secret scan bersih; tidak ada data, artefak, atau `.env` yang ter-track; tidak ada path absolut.
+
+**Catatan**: `ipykernel install --user` sempat membuat `~/Library/Jupyter/kernels/python3` (di luar repo). Folder itu belum ada sebelumnya, sehingga dihapus kembali; notebook memakai kernelspec di `.venv`.
+
+**Belum dikerjakan / butuh persetujuan**: remote GitHub + push (CI nyata), merge ke `main`, M5 (akses Kaggle), metode intermittent, perluasan literature review, deployment cloud.
+
