@@ -203,7 +203,7 @@ def main() -> None:
     ref = "arima" if "arima" in models else "seasonal_naive"  # strongest classical reference
     w_ref = wilcoxon_vs(pooled, ref, 0)
     w_best = wilcoxon_vs(pooled, best, 0)
-    w_ref.to_csv(OUT / f"wilcoxon_vs_{ref}.csv", index=False)
+    w_ref.to_csv(OUT / f"wilcoxon_vs_{ref}.csv", index=False)  # rank_biserial < 0: model better than reference
     w_best.to_csv(OUT / f"wilcoxon_vs_{best}.csv", index=False)
     piv = pooled.pivot(index="sku", columns="model", values="RMSSE").dropna()
     fr = sps.friedmanchisquare(*[piv[c] for c in piv.columns])
@@ -442,7 +442,7 @@ def main() -> None:
           "\nNegative statistic = first model has lower loss. `weighted`: revenue-weighted scaled squared error of the SKUs; "
           "`total`: scaled squared error of the aggregate series. Open days of the three test windows, Newey-West lag 7.\n",
           f"## 4. Wilcoxon signed-rank on per-SKU RMSSE vs {model_label(ref)} (pooled SKU-origins, Holm)\n",
-          fmt_table(w_ref, ["model", "median_diff", "share_better", "p_value", "p_holm", "n"], 4),
+          fmt_table(w_ref, ["model", "rank_biserial", "mean_diff", "median_diff", "share_better", "share_worse", "p_holm", "direction", "n"], 4),
           f"\nFriedman test: χ² = {fr.statistic:.1f}, p = {fr.pvalue:.2e}, n = {len(piv)}. Mean ranks: "
           + ", ".join(f"{k} {v:.2f}" for k, v in ranks.items()) + "\n",
           "## 5. Horizon\n", "WRMSSE over the first H days of each 28-day forecast:\n",

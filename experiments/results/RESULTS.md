@@ -60,15 +60,15 @@ Negative statistic = first model has lower loss. `weighted`: revenue-weighted sc
 
 ## 4. Wilcoxon signed-rank on per-SKU RMSSE vs AutoARIMA (pooled SKU-origins, Holm)
 
-| model | median_diff | share_better | p_value | p_holm | n |
-|---|---|---|---|---|---|
-| xgboost | -0.0019 | 0.5333 | 0.0003 | 0.0006 | 3276 |
-| moving_average | -0.0010 | 0.5360 | 0.0000 | 0.0000 | 3276 |
-| lightgbm | -0.0008 | 0.5116 | 0.4037 | 0.4037 | 3276 |
-| lstm | -0.0000 | 0.5009 | 0.0000 | 0.0000 | 3276 |
-| random_forest | 0.0049 | 0.4502 | 0.0000 | 0.0000 | 3276 |
-| naive | 0.0282 | 0.2955 | 0.0000 | 0.0000 | 3276 |
-| seasonal_naive | 0.0658 | 0.2094 | 0.0000 | 0.0000 | 3276 |
+| model | rank_biserial | mean_diff | median_diff | share_better | share_worse | p_holm | direction | n |
+|---|---|---|---|---|---|---|---|---|
+| moving_average | -0.0979 | -0.0054 | -0.0010 | 0.5360 | 0.4594 | 0.0000 | better | 3276 |
+| xgboost | -0.0731 | -0.0009 | -0.0019 | 0.5333 | 0.4667 | 0.0006 | better | 3276 |
+| lightgbm | -0.0168 | 0.0073 | -0.0008 | 0.5116 | 0.4884 | 0.4037 | n.s. | 3276 |
+| lstm | 0.0906 | 0.0140 | -0.0000 | 0.5009 | 0.4991 | 0.0000 | worse | 3276 |
+| random_forest | 0.2670 | 0.0574 | 0.0049 | 0.4502 | 0.5498 | 0.0000 | worse | 3276 |
+| naive | 0.4946 | 0.1872 | 0.0282 | 0.2955 | 0.6850 | 0.0000 | worse | 3276 |
+| seasonal_naive | 0.7113 | 0.2125 | 0.0658 | 0.2094 | 0.7778 | 0.0000 | worse | 3276 |
 
 Friedman test: χ² = 3008.7, p = 0.00e+00, n = 3276. Mean ranks: xgboost 3.76, moving_average 3.86, lightgbm 3.92, arima 4.06, lstm 4.08, random_forest 4.68, naive 5.43, seasonal_naive 6.21
 

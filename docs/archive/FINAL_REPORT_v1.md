@@ -1,3 +1,5 @@
+> **Archived (v1, 2026-12-12).** Superseded by `FINAL_PROJECT_REPORT.md` (v2). Numbers below refer to run `main` (v1), which had a cancellation look-ahead and an unfair calendar treatment; see ISSUES_LOG ISSUE-015/016.
+
 # FINAL REPORT — Demand Forecasting & Inventory Optimization AI
 
 Tanggal: 2026-12-12 · Run eksperimen: `main` · Lingkungan: macOS, Apple M4, 16 GB RAM, Python 3.12.13

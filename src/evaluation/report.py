@@ -51,13 +51,22 @@ def wilcoxon_vs(rmsse_df: pd.DataFrame, reference: str, origin: int) -> pd.DataF
             continue
         d = piv[m] - piv[reference]
         res = stats.wilcoxon(piv[m], piv[reference])
-        rows.append({"model": m, "reference": reference, "median_diff": float(d.median()),
-                     "share_better": float((d < 0).mean()), "p_value": float(res.pvalue), "n": int(len(d))})
+        # effect size and direction consistent with the signed-rank test: matched-pairs rank-biserial correlation
+        # r = (R+ - R-) / (R+ + R-) on d = model - reference (zero differences dropped, as in scipy's default);
+        # r < 0 means the model has lower RMSSE. The median alone can be ~0 when many SKUs tie.
+        nz = d[d != 0]
+        rk = stats.rankdata(np.abs(nz))
+        r_rb = float((rk[nz.to_numpy() > 0].sum() - rk[nz.to_numpy() < 0].sum()) / rk.sum()) if len(nz) else 0.0
+        rows.append({"model": m, "reference": reference, "median_diff": float(d.median()), "mean_diff": float(d.mean()),
+                     "rank_biserial": r_rb,
+                     "share_better": float((d < 0).mean()), "share_worse": float((d > 0).mean()),
+                     "p_value": float(res.pvalue), "n": int(len(d))})
     out = pd.DataFrame(rows).sort_values("p_value").reset_index(drop=True)
     k = len(out)
     adj = np.minimum(1, np.maximum.accumulate(out["p_value"].to_numpy() * (k - np.arange(k))))
     out["p_holm"] = adj
-    return out.sort_values("median_diff").reset_index(drop=True)
+    out["direction"] = np.where(out["p_holm"] >= 0.05, "n.s.", np.where(out["rank_biserial"] < 0, "better", "worse"))
+    return out.sort_values("rank_biserial").reset_index(drop=True)
 
 
 def friedman(rmsse_df: pd.DataFrame, origin: int) -> dict[str, float]:

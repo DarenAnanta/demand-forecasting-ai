@@ -2,6 +2,32 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.0.0] — 2026-12-13 (branch `fix/v2-methodology`)
+
+Methodology fixes from `PROJECT_AUDIT_REPORT.md`; all results regenerated (run `v2`). v1 is tagged
+`v1-audit-baseline` and backed up in `artifacts/backup_v1_2026-12-12/`.
+
+### Fixed
+- Cancellation look-ahead: sales cancelled after the forecast origin are kept at that origin (point-in-time panel, `cancel_adjustments.parquet`); SKU selection and metadata as of the first validation origin (ISSUE-015).
+- Unfair comparison: an operating calendar (closed Saturdays, bank holidays, year-end shutdown) is learned from history and applied to every model, so all models forecast 0 on closed days (ISSUE-016).
+- Fill rate vs target mismatch: safety stock now targets the fill rate (normal loss function and empirical out-of-sample errors) (ISSUE-013, still open as a reported limitation).
+- `src/models/` was excluded by `.gitignore` (ISSUE-020).
+- Empty Experiment Tracking page under PostgreSQL: runs are synced at API start-up (ISSUE-017).
+
+### Added
+- Protocol with 2 validation and 3 test origins; controlled tuning on validation only (`scripts/tune.py`, `configs/tuned.yaml`).
+- LSTM v2 (log1p input, Tweedie loss, closed days masked, refit at the best epoch).
+- Diebold–Mariano tests (HAC, HLN, Holm), paired SKU-bootstrap CIs, Wilcoxon with rank-biserial effect size and direction, residual analysis, cumulative horizons 7/14/28, ablation study, and a model-selection rule fixed before the final run.
+- Inventory: three policies per model, matched-fill comparison, lead-time and cost sensitivity, per-window fill rates and spike diagnostics.
+- Model versioning (`artifacts/models/<tag>/{backtest,production}` + `manifest.json`); the API serves real backtest and production models.
+- Docker verified with colima (`docs/DEPLOYMENT.md`); `.dockerignore`, healthchecks, non-root image.
+- `ruff`, coverage, GitHub Actions workflow (not yet run: no remote), `scripts/take_screenshots.py`.
+- `docs/DATASET_ASSESSMENT.md` (UCI kept as the main dataset; M5 blocked), README and research documents rewritten.
+
+### Changed
+- `ISSUES_AND_SOLUTIONS.md` renamed `ISSUES_LOG.md`; `FINAL_REPORT.md` archived to `docs/archive/FINAL_REPORT_v1.md`.
+- API version 2.0.0: `ss_method`, `/experiments/manifest`, availability per mode; CORS restricted to the dashboard origin.
+
 ## [1.0.0] — 2026-12-12
 
 ### Added

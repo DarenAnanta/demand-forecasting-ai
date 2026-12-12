@@ -94,3 +94,19 @@ def test_ljung_box():
     rng = np.random.default_rng(2)
     assert S.ljung_box_p(rng.normal(size=200)) > 0.01
     assert S.ljung_box_p(np.sin(np.arange(200) * 2 * np.pi / 7)) < 1e-6
+
+
+def test_wilcoxon_vs_direction_and_effect_size():
+    """rank_biserial < 0 and direction 'better' when the model has lower RMSSE on every SKU (and the reverse)."""
+    import pandas as pd
+
+    from src.evaluation.report import wilcoxon_vs
+
+    rng = np.random.default_rng(0)
+    ref = rng.uniform(0.5, 1.5, 200)
+    rows = [{"sku": f"s{i}", "origin": 0, "model": "ref", "RMSSE": r} for i, r in enumerate(ref)]
+    rows += [{"sku": f"s{i}", "origin": 0, "model": "good", "RMSSE": r * 0.8} for i, r in enumerate(ref)]
+    rows += [{"sku": f"s{i}", "origin": 0, "model": "bad", "RMSSE": r * 1.3} for i, r in enumerate(ref)]
+    out = wilcoxon_vs(pd.DataFrame(rows), "ref", 0).set_index("model")
+    assert out.loc["good", "rank_biserial"] == -1.0 and out.loc["good", "direction"] == "better"
+    assert out.loc["bad", "rank_biserial"] == 1.0 and out.loc["bad", "direction"] == "worse"
