@@ -6,7 +6,7 @@ __pycache__/
 .ipynb_checkpoints/
 *.egg-info/
 
-# Data (M5 is subject to Kaggle competition rules - never commit)
+# Data (raw dataset and derived panels are never committed; licence + size)
 data/raw/*
 data/interim/*
 data/processed/*
@@ -15,8 +15,8 @@ data/processed/*
 *.parquet
 *.zip
 
-# Models & experiment artefacts
-models/
+# Models & experiment artefacts (root-level only: src/models/ is source code!)
+/models/
 mlruns/
 mlartifacts/
 experiments/runs/
@@ -42,3 +42,10 @@ mlflow.db
 # Small, reviewable result tables are versioned
 !experiments/results/
 !experiments/results/*.csv
+!experiments/tuning/
+!experiments/tuning/*.csv
+
+# Coverage / lint caches
+.coverage
+htmlcov/
+.ruff_cache/

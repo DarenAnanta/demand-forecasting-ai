@@ -1,7 +1,18 @@
 import numpy as np
 import pytest
 
-from src.inventory.policy import InventoryParams, days_of_cover, eoq, reorder_point, safety_stock, stockout_probability
+from src.inventory.policy import (
+    InventoryParams,
+    cumulative_errors,
+    days_of_cover,
+    empirical_fill_rate_ss,
+    eoq,
+    normal_fill_rate_ss,
+    normal_loss,
+    reorder_point,
+    safety_stock,
+    stockout_probability,
+)
 from src.inventory.service import recommend
 from src.inventory.simulation import aggregate, evaluate, forecast_order_up_to, simulate, static_order_up_to
 
@@ -52,9 +63,9 @@ def test_perfect_forecast_with_zero_lead_time_never_stocks_out():
 def test_order_up_to_levels():
     p = InventoryParams(lead_time_days=3, review_period_days=7, service_level=0.95)
     F = np.ones((1, 28)) * 2
-    S = forecast_order_up_to(F, np.array([1.0]), p)
-    assert S[0, 0] == pytest.approx(20 + p.z * np.sqrt(10))
-    B = static_order_up_to(np.array([2.0]), np.array([1.0]), 28, p)
+    S = forecast_order_up_to(F, np.array([1.5]), p)
+    assert S[0, 0] == pytest.approx(20 + 1.5)
+    B = static_order_up_to(np.array([2.0]), np.array([1.5]), 28, p)
     np.testing.assert_allclose(B, S)
 
 
@@ -67,11 +78,47 @@ def test_costs_computed():
     assert k["ordering_cost"][0] == 0
 
 
+def test_normal_fill_rate_safety_stock():
+    assert normal_loss(0.0) == pytest.approx(0.398942, abs=1e-6)
+    ss = normal_fill_rate_ss(np.array([10.0, 10.0, 0.0]), np.array([100.0, 20.0, 50.0]), 0.95)
+    # expected shortage sigma*G(k) equals (1-beta)*cycle demand
+    k = ss[:2] / 10
+    np.testing.assert_allclose(10 * normal_loss(k), [5.0, 1.0], rtol=1e-6)
+    assert ss[0] < ss[1] and ss[2] == 0  # larger cycles need less SS for the same fill rate
+
+
+def test_empirical_fill_rate_safety_stock():
+    rng = np.random.default_rng(0)
+    e = rng.normal(0, 10, (2, 20000))
+    e[1] += 5  # forecast biased low by 5 units -> needs 5 more units of SS
+    ss = empirical_fill_rate_ss(e, np.array([100.0, 100.0]), 0.95)
+    ref = normal_fill_rate_ss(10.0, 100.0, 0.95)[0]
+    assert ss[0] == pytest.approx(ref, abs=0.3)
+    assert ss[1] - ss[0] == pytest.approx(5, abs=0.4)
+    achieved = np.maximum(e[0] - ss[0], 0).mean()
+    assert achieved == pytest.approx(5.0, rel=1e-3)
+    # NaNs ignored, all-NaN rows -> NaN
+    e2 = np.array([[1.0, np.nan, 3.0], [np.nan, np.nan, np.nan]])
+    out = empirical_fill_rate_ss(e2, np.array([10.0, 10.0]), 0.9)
+    assert np.isfinite(out[0]) and np.isnan(out[1])
+
+
+def test_cumulative_errors():
+    a = np.array([[1.0, 2, 3, 4]]); f = np.array([[0.0, 0, 1, 1]])
+    np.testing.assert_allclose(cumulative_errors(a, f, 2), [[3, 4, 5]])
+
+
 def test_recommend_service_outputs():
     hist = np.tile([5.0, 6, 4, 7, 3, 0, 2], 8)
     fc = np.tile([5.0, 6, 4, 7, 3, 0, 2], 4)
-    r = recommend(hist, 2.5, fc, 1.5, InventoryParams(), current_inventory=10, actual=fc)
-    assert r["recommended_order_qty"] == max(0, round(r["order_up_to_level"] - 10))
-    assert 0 <= r["stockout_risk_lead_time"] <= 1
-    assert set(r["simulation"]) == {"baseline", "forecast"}
-    assert len(r["projected_stock_no_order"]) == 28
+    rng = np.random.default_rng(3)
+    past = [(fc + rng.normal(0, 1.5, 28).round(), fc) for _ in range(3)]
+    for method in ("empirical", "normal"):
+        r = recommend(hist, 2.5, fc, InventoryParams(), past, ss_method=method, current_inventory=10, actual=fc)
+        assert r["ss_method"] == method and r["n_past_windows"] == 3
+        assert r["recommended_order_qty"] == max(0, round(r["order_up_to_level"] - 10))
+        assert 0 <= r["stockout_risk_lead_time"] <= 1
+        assert set(r["simulation"]) == {"baseline", "forecast"}
+        assert len(r["projected_stock_no_order"]) == 28
+    with pytest.raises(ValueError):
+        recommend(hist, 2.5, fc, InventoryParams(), past, ss_method="magic")

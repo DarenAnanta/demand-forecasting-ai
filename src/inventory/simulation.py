@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from src.inventory.policy import InventoryParams, safety_stock
+from src.inventory.policy import InventoryParams
 
 
 @dataclass
@@ -49,11 +49,12 @@ def simulate(demand: np.ndarray, order_up_to: np.ndarray, initial: np.ndarray, p
     return SimResult(oh, sales, lost, orders, S_used)
 
 
-def forecast_order_up_to(forecast: np.ndarray, sigma: np.ndarray, params: InventoryParams) -> np.ndarray:
-    """S_t = Σ forecast over the protection interval starting at t + SS.
+def forecast_order_up_to(forecast: np.ndarray, ss: np.ndarray, params: InventoryParams) -> np.ndarray:
+    """S_t = sum of the forecast over the protection interval starting at t + SS.
 
-    Days beyond the forecast horizon are filled with the mean of the last 7
-    forecast days (a conservative flat extrapolation).
+    ``ss`` is the per-SKU safety stock (any method). Days beyond the forecast
+    horizon are filled with the mean of the last 7 forecast days (flat weekly
+    extrapolation). S_t is floored at zero.
     """
     n, H = forecast.shape
     P = params.protection_days
@@ -61,13 +62,13 @@ def forecast_order_up_to(forecast: np.ndarray, sigma: np.ndarray, params: Invent
     ext = np.concatenate([forecast, np.repeat(tail, P, axis=1)], axis=1)
     csum = np.concatenate([np.zeros((n, 1)), np.cumsum(ext, axis=1)], axis=1)
     expected = csum[:, P: P + H] - csum[:, :H]
-    return expected + safety_stock(sigma, P, params.z)[:, None]
+    return np.maximum(expected + np.asarray(ss, float)[:, None], 0.0)
 
 
-def static_order_up_to(mean_daily: np.ndarray, sigma_daily: np.ndarray, H: int, params: InventoryParams) -> np.ndarray:
-    """Baseline: constant S = μ·(R+L) + z·σ·sqrt(R+L) from recent sales history."""
-    S = mean_daily * params.protection_days + safety_stock(sigma_daily, params.protection_days, params.z)
-    return np.repeat(np.asarray(S, float)[:, None], H, axis=1)
+def static_order_up_to(mean_daily: np.ndarray, ss: np.ndarray, H: int, params: InventoryParams) -> np.ndarray:
+    """Baseline without a forecast model: constant S = mu * (R + L) + SS from recent sales history."""
+    S = np.maximum(np.asarray(mean_daily, float) * params.protection_days + np.asarray(ss, float), 0.0)
+    return np.repeat(S[:, None], H, axis=1)
 
 
 def evaluate(sim: SimResult, demand: np.ndarray, price: np.ndarray, params: InventoryParams) -> dict[str, np.ndarray]:

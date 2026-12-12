@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import time
+from contextlib import asynccontextmanager
 from typing import Any
 
 import numpy as np
@@ -15,20 +16,42 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.backend.schemas import (
-    ForecastRequest, ForecastResponse, Health, InventoryRequest, InventoryResponse, Product, ProductHistory,
+    ForecastRequest,
+    ForecastResponse,
+    Health,
+    InventoryRequest,
+    InventoryResponse,
+    Product,
+    ProductHistory,
 )
 from app.backend.settings import settings
 from app.backend.store import get_store
 from src.evaluation.report import point_metrics
 from src.inventory.policy import InventoryParams
 from src.inventory.service import recommend
-from src.models.registry import MODEL_INFO
+from src.models.registry import MAIN_MODELS, MODEL_INFO
 from src.storage import db
 from src.utils.config import load_inventory_config, resolve_path
 from src.utils.logging import get_logger
 
 log = get_logger("api")
-app = FastAPI(title=settings.app_name, version="1.0.0",
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Mirror the run's experiment records into the database (idempotent), so that
+    Experiment Tracking is populated for any backend (SQLite or PostgreSQL)."""
+    s = get_store()
+    if s.run_tag and s.run_dir.exists():
+        try:
+            n = db.sync_runs_from_results(s.run_dir, s.run_tag, s.run_config.get("split", {}).get("test"))
+            log.info("experiment runs synced from %s: %d new", s.run_tag, n)
+        except Exception:  # the API stays usable; the error is logged, not hidden
+            log.exception("syncing experiment runs to the database failed")
+    yield
+
+
+app = FastAPI(title=settings.app_name, version="2.0.0", lifespan=lifespan,
               description="Demand forecasting (8 models, rolling-origin evaluated) and inventory optimisation on the UCI Online Retail dataset.")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins.split(","), allow_methods=["*"], allow_headers=["*"])
 api = APIRouter(prefix=settings.api_prefix)
@@ -72,7 +95,8 @@ def _records(df: pd.DataFrame) -> list[dict]:
 @app.get("/health", response_model=Health, tags=["system"])
 def health() -> Health:
     s = get_store()
-    return Health(status="ok", run_tag=s.run_tag, n_skus=s.panel.n_skus, models_available=s.available_models())
+    return Health(status="ok", run_tag=s.run_tag, n_skus=s.panel.n_skus, models_available=s.available_models("backtest"),
+                  models_available_future=s.available_models("future"))
 
 
 # ---- overview & data --------------------------------------------------------
@@ -93,9 +117,11 @@ def overview() -> dict:
         "daily": {"dates": dt["Date"].dt.strftime("%Y-%m-%d").tolist(), "units": dt["sales"].round(2).tolist(), "revenue": dt["revenue"].round(2).tolist()},
         "demand_class_counts": meta["demand_class"].value_counts().to_dict() if "demand_class" in meta else {},
         "volume_tier_counts": meta["volume_tier"].value_counts().to_dict() if "volume_tier" in meta else {},
-        "test_origin_date": summ.get("test_origin_date"), "best_model_test_wrmsse": summ.get("best_model_test_wrmsse"),
-        "forecast_summary": summ.get("table_test", []), "inventory_pooled": inv.get("pooled", []),
-        "cleaning": rep.get("cleaning", {}), "origins": rep.get("origins", {}),
+        "test_origins": summ.get("test_origins"), "validation_origins": summ.get("validation_origins"),
+        "lowest_wrmsse_model": summ.get("lowest_wrmsse"), "recommended_model": summ.get("recommended"),
+        "top_group": summ.get("top_group"),
+        "forecast_summary": summ.get("table_main", []), "inventory_pooled": inv.get("pooled", []),
+        "cleaning": rep.get("cleaning", {}), "origins": rep.get("origins", {}), "operating_calendar": s.calendar,
     })
 
 
@@ -135,12 +161,15 @@ def product_history(sku: str, start: str | None = None, end: str | None = None) 
 @api.get("/models", tags=["forecasting"])
 def models() -> list[dict]:
     s = get_store()
-    test = s.read_csv("table_test_origin.csv")
-    avail = set(s.available_models())
+    test = s.read_csv("table_main_test.csv")
+    avail, avail_f = set(s.available_models("backtest")), set(s.available_models("future"))
+    tuned = s.cfg.get("_tuned_models", [])
     out = []
-    for name, info in MODEL_INFO.items():
+    for name in MAIN_MODELS:
         row = test[test.model == name].to_dict(orient="records") if len(test) else []
-        out.append({"name": name, **info, "available": name in avail, "test_metrics": _clean(row[0]) if row else None})
+        out.append({"name": name, **MODEL_INFO[name], "available": name in avail, "available_future": name in avail_f,
+                    "tuned": name in tuned, "params": _clean(s.cfg["models"].get(name, {})),
+                    "test_metrics": _clean(row[0]) if row else None})
     return out
 
 
@@ -156,8 +185,8 @@ def _origin_and_dates(mode: str, horizon: int) -> tuple[str, pd.DatetimeIndex]:
 def forecast(req: ForecastRequest) -> ForecastResponse:
     s = get_store()
     i = s.check_sku(req.sku)
-    if req.model not in s.available_models():
-        raise HTTPException(503, f"Model '{req.model}' has no trained artifact")
+    if req.model not in s.available_models(req.mode):
+        raise HTTPException(503, f"Model '{req.model}' has no trained artifact for mode '{req.mode}'")
     try:
         fc = s.forecast(req.model, [req.sku], req.mode, req.horizon)[0]
     except Exception as exc:
@@ -197,16 +226,21 @@ def evaluation() -> dict:
     s = get_store()
     return {
         "run_tag": s.run_tag,
-        "test_origin": _records(s.read_csv("table_test_origin.csv")),
-        "mean_over_origins": _records(s.read_csv("table_mean_over_origins.csv")),
+        "main_test": _records(s.read_csv("table_main_test.csv")),
+        "validation": _records(s.read_csv("table_validation.csv")),
         "all_origins": _records(s.read_csv("runs_all_origins.csv")),
+        "cumulative_horizon": _records(s.read_csv("table_cumulative_horizon.csv")),
         "by_horizon_bucket": _records(s.read_csv("table_by_horizon_bucket.csv")),
         "wape_by_h": _records(s.read_csv("wape_by_h.csv")),
         "by_demand_class": _records(s.read_csv("table_by_demand_class.csv")),
         "by_volume_tier": _records(s.read_csv("table_by_volume_tier.csv")),
-        "wilcoxon_vs_arima": _records(s.read_csv("wilcoxon_vs_arima_pooled.csv")),
-        "wilcoxon_vs_seasonal_naive": _records(s.read_csv("wilcoxon_vs_seasonal_naive_test.csv")),
+        "dm_tests": _records(s.read_csv("dm_tests_pairwise.csv")),
+        "wilcoxon_vs_arima": _records(s.read_csv("wilcoxon_vs_arima.csv")),
         "statistical_tests": _clean(s.read_json("statistical_tests.json")),
+        "residual_analysis": _records(s.read_csv("residual_analysis.csv")),
+        "bias_by_weekday": _records(s.read_csv("bias_by_weekday.csv")),
+        "ablation": _records(s.read_csv("ablation_study.csv")),
+        "model_selection": _clean(s.read_json("model_selection.json")),
         "feature_importance": _records(s.read_csv("lightgbm_feature_importance.csv").head(20)),
         "note": "WRMSSE is an adapted 3-level version (total, demand class, SKU), not the official 12-level M5 metric.",
     }
@@ -233,20 +267,17 @@ def _price(i: int, end: int) -> float:
 def inventory_optimize(req: InventoryRequest) -> InventoryResponse:
     s = get_store()
     i = s.check_sku(req.sku)
-    if req.model not in s.available_models():
-        raise HTTPException(503, f"Model '{req.model}' has no trained artifact")
+    if req.model not in s.available_models(req.mode):
+        raise HTTPException(503, f"Model '{req.model}' has no trained artifact for mode '{req.mode}'")
     params = _params(req)
     H = s.cfg["experiment"]["horizon"]
     fc = s.forecast(req.model, [req.sku], req.mode, H)[0]
     end = s.test_origin + 1 if req.mode == "backtest" else s.panel.n_days
     hist = s.panel.Y[i, :end]
-    sigma = s.sigma_for(req.model, req.sku, req.mode)
-    sigma_source = "out-of-sample RMSE at previous origin" if sigma is not None else "std of last 28 days (fallback)"
-    if sigma is None:
-        sigma = float(hist[-28:].std())
     actual = s.panel.Y[i, s.test_origin + 1: s.test_origin + 1 + H] if req.mode == "backtest" else None
-    rec = recommend(hist, _price(i, end), fc, sigma, params, req.current_inventory, actual)
-    rec["sigma_source"] = sigma_source
+    past = s.past_windows(req.model, i, end - 1)
+    rec = recommend(hist, _price(i, end), fc, params, past, req.ss_method, req.current_inventory, actual)
+    rec["error_source"] = f"out-of-sample errors of {req.model} in {len(past)} earlier backtest window(s) ending on or before the origin"
     origin_date, dates = _origin_and_dates(req.mode, H)
     rid = db.log_prediction("inventory", req.sku, req.model, req.model_dump(),
                             {k: rec[k] for k in ("safety_stock", "reorder_point", "order_up_to_level", "recommended_order_qty", "stockout_risk_lead_time")})
@@ -260,12 +291,13 @@ _risk_cache: dict[tuple, list[dict]] = {}
 @api.get("/inventory/risk", tags=["inventory"])
 def inventory_risk(model: str = "lightgbm", mode: str = Query("future", pattern="^(backtest|future)$"),
                    service_level: float = Query(0.95, ge=0.5, lt=1.0), limit: int = Query(100, ge=1, le=2000),
+                   ss_method: str = Query("empirical", pattern="^(empirical|normal)$"),
                    sort_by: str = Query("stockout_risk_lead_time", pattern="^(stockout_risk_lead_time|days_of_cover|recommended_order_value|forecast_total)$")) -> dict:
     """Portfolio view: policy parameters and risk flags for every SKU."""
     s = get_store()
-    if model not in s.available_models():
-        raise HTTPException(503, f"Model '{model}' has no trained artifact")
-    key = (model, mode, service_level)
+    if model not in s.available_models(mode):
+        raise HTTPException(503, f"Model '{model}' has no trained artifact for mode '{mode}'")
+    key = (model, mode, service_level, ss_method)
     if key not in _risk_cache:
         params = InventoryParams.from_dict(load_inventory_config() | {"service_level": service_level})
         H = s.cfg["experiment"]["horizon"]
@@ -275,10 +307,8 @@ def inventory_risk(model: str = "lightgbm", mode: str = Query("future", pattern=
         rows = []
         for i, sku in enumerate(skus):
             hist = s.panel.Y[i, :end]
-            sig = s.sigma_for(model, sku, mode)
-            sig = float(hist[-28:].std()) if sig is None else sig
             price = _price(i, end)
-            r = recommend(hist, price, F[i], sig, params)
+            r = recommend(hist, price, F[i], params, s.past_windows(model, i, end - 1), ss_method)
             rows.append({"sku": sku, "description": s.panel.meta.iloc[i]["description"], "demand_class": s.panel.meta.iloc[i]["demand_class"],
                          "price": price, "forecast_total": r["forecast_total"], "current_inventory": r["current_inventory"],
                          "safety_stock": r["safety_stock"], "reorder_point": r["reorder_point"], "order_up_to_level": r["order_up_to_level"],
@@ -289,25 +319,38 @@ def inventory_risk(model: str = "lightgbm", mode: str = Query("future", pattern=
     df = pd.DataFrame(rows).sort_values(sort_by, ascending=sort_by == "days_of_cover")
     summary = {"n_skus": len(df), "high_stockout_risk_skus": int((df.stockout_risk_lead_time > 0.5).sum()),
                "overstock_skus": int(df.overstock_flag.sum()), "total_recommended_order_value": float(df.recommended_order_value.sum())}
-    return {"model": model, "mode": mode, "service_level": service_level, "summary": summary, "rows": _records(df.head(limit)),
+    return {"model": model, "mode": mode, "service_level": service_level, "ss_method": ss_method, "summary": summary, "rows": _records(df.head(limit)),
             "note": "Current inventory is an assumption (initial_cover_days × mean recent demand); the dataset has no stock records."}
 
 
 @api.get("/inventory/summary", tags=["inventory"])
 def inventory_summary() -> dict:
     s = get_store()
-    return {"summary": _clean(s.read_json("inventory_summary.json")), "sweep": _records(s.read_csv("inventory_all.csv")),
-            "wilcoxon": _records(s.read_csv("inventory_wilcoxon_vs_baseline.csv")), "assumptions": load_inventory_config()}
+    return {"summary": _clean(s.read_json("inventory_summary.json")),
+            "pooled": _records(s.read_csv("inventory_summary.csv")),
+            "by_window": _records(s.read_csv("inventory_by_window.csv")),
+            "service_level_grid": _records(s.read_csv("inventory_service_level_grid.csv")),
+            "cost_at_matched_fill": _records(s.read_csv("inventory_cost_at_matched_fill.csv")),
+            "lead_time_sensitivity": _records(s.read_csv("inventory_sensitivity_lead_time.csv")),
+            "wilcoxon": _records(s.read_csv("inventory_wilcoxon_vs_baseline.csv")), "assumptions": load_inventory_config(),
+            "note": "All costs use ASSUMED parameters (configs/inventory.yaml); they are not real operating costs."}
 
 
 # ---- experiments ------------------------------------------------------------
 @api.get("/experiments", tags=["experiments"])
 def experiments(run_group: str | None = None, limit: int = Query(500, ge=1, le=5000)) -> list[dict]:
-    runs = db.list_experiment_runs(limit)
-    out = [{"id": r.id, "run_group": r.run_group, "model": r.model, "origin_date": r.origin_date, "horizon": r.horizon, "n_skus": r.n_skus,
-            "params": r.params, "metrics": r.metrics, "train_time_s": r.train_time_s, "infer_time_s": r.infer_time_s,
-            "created_at": r.created_at.isoformat()} for r in runs if run_group is None or r.run_group == run_group]
+    runs = db.list_experiment_runs(limit, run_group)
+    out = [{"id": r.id, "run_group": r.run_group, "model": r.model, "origin_date": r.origin_date, "split": r.split,
+            "horizon": r.horizon, "n_skus": r.n_skus, "params": r.params, "metrics": r.metrics,
+            "train_time_s": r.train_time_s, "infer_time_s": r.infer_time_s, "created_at": r.created_at.isoformat()} for r in runs]
     return _clean(out)
+
+
+@api.get("/experiments/manifest", tags=["experiments"])
+def experiment_manifest() -> dict:
+    """Provenance of the served run: git commit, data fingerprint, library versions, split, models."""
+    s = get_store()
+    return _clean({"run_tag": s.run_tag, "config": s.run_config, "model_manifest": s.manifest})
 
 
 @api.get("/predictions/log", tags=["experiments"])
@@ -332,9 +375,10 @@ def about() -> dict:
     return _clean({"title": "Machine Learning-Based Demand Forecasting and Inventory Optimization",
                    "data_report": s.data_report, "experiment": s.cfg["experiment"], "inventory_assumptions": load_inventory_config(),
                    "references": _parse_bib(bib.read_text()) if bib.exists() else [],
+                   "operating_calendar": s.calendar,
                    "limitations": [
                        "Single retailer, ~12.3 months of history: yearly seasonality cannot be learned from more than one cycle.",
-                       "Test window (Nov–Dec 2011) is the pre-Christmas peak; results may not generalise to other periods.",
+                       "Test windows (mid-Sep to early Dec 2011) cover the pre-Christmas ramp-up; results may not generalise to other periods.",
                        "Demand is approximated by net sales (no stock-out censoring information is available).",
                        "Inventory costs, lead time and stock levels are assumptions; no real inventory data exists in the dataset.",
                        "WRMSSE is adapted to a 3-level hierarchy; values are not comparable with official M5 scores.",

@@ -39,22 +39,37 @@ def client(tmp_path_factory):
     mp.setenv("DFAI_RESULTS_DIR", str(res))
     mp.setenv("DATABASE_URL", f"sqlite:///{tmp / 'test.db'}")
 
+    from app.backend import store
     from src.forecasting.data_access import load_panel
     from src.models.tree_models import LightGBMForecaster
     from src.storage import db
     from src.utils.config import load_config
-    from app.backend import store
 
     load_config.cache_clear(); load_panel.cache_clear(); store.get_store.cache_clear(); db._engines.clear()
-    test_origin = panel.n_days - 1 - 28
-    LightGBMForecaster(n_estimators=20, verbose=-1).fit(panel.truncate(test_origin)).save(art / "models" / "lightgbm.joblib")
+    H = 28
+    test_origin = panel.n_days - 1 - H           # 171
+    val = [test_origin - 2 * H, test_origin - H]  # 115, 143 -> error history for the inventory endpoint
+    mdir = art / "models" / "t1"
+    (mdir / "backtest").mkdir(parents=True); (mdir / "production").mkdir(parents=True)
+    LightGBMForecaster(n_estimators=20, verbose=-1).fit(panel.truncate(test_origin)).save(mdir / "backtest" / "lightgbm.joblib")
+    LightGBMForecaster(n_estimators=20, verbose=-1).fit(panel).save(mdir / "production" / "lightgbm.joblib")
+    (mdir / "manifest.json").write_text(json.dumps({"git_commit": "test", "models": ["lightgbm"]}))
     (art / "LATEST_RUN").write_text("t1")
-    pd.DataFrame({"model": "naive", "origin": test_origin, "sku": np.repeat(panel.sku_ids, 28), "h": np.tile(np.arange(1, 29), 6),
-                  "date": np.tile(panel.dates[test_origin + 1:], 6), "y": panel.Y[:, test_origin + 1:].ravel(), "yhat": 1.0}
-                 ).to_parquet(art / "results" / "t1" / "predictions_naive.parquet")
-    pd.DataFrame({"model": "lightgbm", "sku": panel.sku_ids, "sigma": 2.0, "for_origin": test_origin}).to_parquet(art / "results" / "t1" / "sigma.parquet")
-    db.add_experiment_run(run_group="t1", model="naive", origin=test_origin, origin_date="2011-06-23", horizon=28, n_skus=6,
-                          params={}, metrics={"WRMSSE": 1.0}, train_time_s=0.0, infer_time_s=0.0)
+    rdir = art / "results" / "t1"
+    (rdir / "config.json").write_text(json.dumps({"split": {"validation": val, "test": [test_origin]}}))
+    rng = np.random.default_rng(0)
+    runs = []
+    for m in ("naive", "lightgbm"):
+        frames = []
+        for o in val + [test_origin]:
+            y = panel.Y[:, o + 1: o + 1 + H]
+            frames.append(pd.DataFrame({"model": m, "origin": o, "sku": np.repeat(panel.sku_ids, H), "h": np.tile(np.arange(1, H + 1), 6),
+                                        "date": np.tile(panel.dates[o + 1: o + 1 + H], 6), "y": y.ravel(),
+                                        "yhat": np.maximum(y.ravel() + rng.normal(0, 2, y.size), 0) if m == "lightgbm" else 1.0}))
+            runs.append({"model": m, "origin": o, "origin_date": str(panel.dates[o].date()), "horizon": H, "n_skus": 6,
+                         "train_time_s": 0.1, "infer_time_s": 0.01, "params": {}, "metrics": {"WRMSSE": 1.0}})
+        pd.concat(frames).to_parquet(rdir / f"predictions_{m}.parquet")
+    (rdir / "runs_naive_lightgbm.json").write_text(json.dumps(runs))
 
     from app.backend.main import app
     with TestClient(app) as c:
@@ -65,7 +80,9 @@ def client(tmp_path_factory):
 
 def test_health(client):
     r = client.get("/health").json()
-    assert r["status"] == "ok" and r["n_skus"] == 6 and "lightgbm" in r["models_available"] and "xgboost" not in r["models_available"]
+    assert r["status"] == "ok" and r["n_skus"] == 6
+    assert "lightgbm" in r["models_available"] and "xgboost" not in r["models_available"]
+    assert "lightgbm" in r["models_available_future"]
 
 
 def test_products_and_history(client):
@@ -97,13 +114,20 @@ def test_forecast_validation(client):
     assert client.post("/api/v1/forecast", json={"sku": "NOPE", "model": "naive"}).status_code == 404
 
 
-def test_inventory_optimize(client):
-    r = client.post("/api/v1/inventory/optimize", json={"sku": "SKU001", "model": "lightgbm", "mode": "backtest", "service_level": 0.9, "lead_time_days": 2})
+@pytest.mark.parametrize("ss_method", ["empirical", "normal"])
+def test_inventory_optimize(client, ss_method):
+    r = client.post("/api/v1/inventory/optimize", json={"sku": "SKU001", "model": "lightgbm", "mode": "backtest",
+                                                        "service_level": 0.9, "lead_time_days": 2, "ss_method": ss_method})
     assert r.status_code == 200, r.text
     rec = r.json()["recommendation"]
-    assert rec["sigma_forecast_daily"] == 2.0 and rec["sigma_source"].startswith("out-of-sample")
+    assert rec["ss_method"] == ss_method
+    assert rec["n_past_windows"] == 2  # only windows ending at or before the backtest origin (no look-ahead)
+    assert rec["error_source"].startswith("out-of-sample errors of lightgbm in 2")
     assert {"baseline", "forecast"} == set(rec["simulation"]) and rec["assumptions"]["lead_time_days"] == 2
     assert client.post("/api/v1/inventory/optimize", json={"sku": "SKU001", "service_level": 1.5}).status_code == 422
+    # future mode uses all three stored windows
+    f = client.post("/api/v1/inventory/optimize", json={"sku": "SKU001", "model": "lightgbm", "mode": "future"}).json()
+    assert f["recommendation"]["n_past_windows"] == 3 and f["actual"] is None
 
 
 def test_inventory_risk(client):
@@ -112,10 +136,29 @@ def test_inventory_risk(client):
 
 
 def test_backtest_experiments_and_misc(client):
-    assert len(client.get("/api/v1/backtest/SKU001").json()["rows"]) == 28
+    assert len(client.get("/api/v1/backtest/SKU001").json()["rows"]) == 2 * 3 * 28
     runs = client.get("/api/v1/experiments").json()
-    assert runs[0]["run_group"] == "t1"
+    # synced from runs_*.json at startup, with the split derived from the run config
+    assert len(runs) == 6 and {r["split"] for r in runs} == {"validation", "test"} and runs[0]["run_group"] == "t1"
     assert len(client.get("/api/v1/predictions/log").json()) >= 1
     assert client.get("/api/v1/evaluation").status_code == 200
-    assert client.get("/api/v1/overview").json()["n_skus_modelled"] == 6
+    ov = client.get("/api/v1/overview").json()
+    assert ov["n_skus_modelled"] == 6 and "Sat" in ov["operating_calendar"]["closed_weekdays"]
+    assert client.get("/api/v1/experiments/manifest").json()["model_manifest"]["git_commit"] == "test"
     assert client.get("/api/v1/about").status_code == 200
+
+
+def test_db_sync_is_idempotent(client):
+    from app.backend.store import get_store
+    from src.storage import db
+
+    s = get_store()
+    assert db.sync_runs_from_results(s.run_dir, "t1", [171]) == 0
+    assert db.count_runs("t1") == 6
+
+
+def test_cors_is_restricted(client):
+    r = client.get("/health", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in r.headers
+    r = client.get("/health", headers={"Origin": "http://localhost:8501"})
+    assert r.headers.get("access-control-allow-origin") == "http://localhost:8501"

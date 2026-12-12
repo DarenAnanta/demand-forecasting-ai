@@ -14,6 +14,7 @@ class Health(BaseModel):
     run_tag: str | None
     n_skus: int
     models_available: list[str]
+    models_available_future: list[str] = []
 
 
 class Product(BaseModel):
@@ -38,7 +39,8 @@ class ForecastRequest(BaseModel):
     sku: str = Field(..., examples=["85123A"])
     model: ModelName = "lightgbm"
     horizon: int = Field(28, ge=1, le=28)
-    mode: Mode = Field("backtest", description="backtest: forecast the final 28 observed days (actuals shown); future: forecast after the last observed day")
+    mode: Mode = Field("backtest", description="backtest: forecast the last test window from its origin with the model fitted at that origin "
+                       "(actuals shown); future: forecast after the last observed day with the model refitted on the full history")
 
 
 class ForecastResponse(BaseModel):
@@ -59,9 +61,10 @@ class InventoryRequest(BaseModel):
     sku: str
     model: ModelName = "lightgbm"
     mode: Mode = "backtest"
-    lead_time_days: int | None = Field(None, ge=0, le=60)
-    review_period_days: int | None = Field(None, ge=1, le=60)
-    service_level: float | None = Field(None, ge=0.5, lt=1.0)
+    lead_time_days: int | None = Field(None, ge=0, le=14)
+    review_period_days: int | None = Field(None, ge=1, le=14)
+    service_level: float | None = Field(None, ge=0.5, lt=1.0, description="target fill rate (share of demand served from stock)")
+    ss_method: Literal["empirical", "normal"] = Field("empirical", description="safety-stock method (see src/inventory/policy.py)")
     unit_cost_ratio: float | None = Field(None, ge=0, le=1)
     holding_cost_rate_annual: float | None = Field(None, ge=0, le=5)
     ordering_cost: float | None = Field(None, ge=0)

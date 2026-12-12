@@ -1,5 +1,7 @@
 # Main configuration. All paths are relative to the project root.
 seed: 42
+# Parameters selected by scripts/tune.py on the validation origins override `models` below.
+tuned_params_file: configs/tuned.yaml
 
 paths:
   raw_dir: data/raw/online_retail
@@ -35,6 +37,8 @@ experiment:
   min_history: 56        # minimum history (days) before a training origin
   horizon_buckets: [[1, 7], [8, 14], [15, 28]]
   models: [naive, seasonal_naive, moving_average, arima, random_forest, xgboost, lightgbm, lstm]
+  # Ablation variants (src/models/registry.py), evaluated on the test origins only.
+  ablation_models: [naive_nocal, moving_average_nocal, arima_nocal, lightgbm_no_calendar, lightgbm_no_price, lightgbm_no_same_weekday]
   mlflow_experiment: online-retail-forecasting
 
 models:

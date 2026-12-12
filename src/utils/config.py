@@ -30,9 +30,21 @@ def _read_yaml(path: Path) -> dict[str, Any]:
 
 @lru_cache(maxsize=8)
 def load_config(path: str | None = None) -> dict[str, Any]:
-    """Load the main config (``configs/default.yaml`` or ``$DFAI_CONFIG``)."""
+    """Load the main config (``configs/default.yaml`` or ``$DFAI_CONFIG``).
+
+    If ``tuned_params_file`` is set and exists, its per-model parameters (written
+    by ``scripts/tune.py`` from validation origins only) override the defaults
+    in ``models``. The effective config is saved with every experiment run.
+    """
     path = path or os.getenv("DFAI_CONFIG", "configs/default.yaml")
-    return _read_yaml(resolve_path(path))
+    cfg = _read_yaml(resolve_path(path))
+    tuned_file = cfg.get("tuned_params_file")
+    if tuned_file and resolve_path(tuned_file).exists() and not os.getenv("DFAI_IGNORE_TUNED"):
+        tuned = _read_yaml(resolve_path(tuned_file)).get("models", {}) or {}
+        for name, params in tuned.items():
+            cfg.setdefault("models", {}).setdefault(name, {}).update(params or {})
+        cfg["_tuned_models"] = sorted(tuned)
+    return cfg
 
 
 @lru_cache(maxsize=8)

@@ -9,15 +9,17 @@ from app.frontend.ui import ACTUAL, LABELS, MODEL_COLOR, SERIES, layout
 @guard
 def page():
     st.title("Demand Forecasting")
-    models = [m for m in get("/models") if m["available"]]
+    all_models = get("/models")
     prods = pd.DataFrame(get("/products"))
     DESC = dict(zip(prods.sku, prods.description))
     c = st.columns([2, 1, 1, 1])
     sku = c[0].selectbox("Product", prods.sku, format_func=lambda s: f"{s} — {DESC.get(s, '')}")
-    model = c[1].selectbox("Model", [m["name"] for m in models], index=[m["name"] for m in models].index("lightgbm") if any(m["name"] == "lightgbm" for m in models) else 0,
-                           format_func=lambda m: LABELS[m])
+    mode = c[3].radio("Mode", ["backtest", "future"],
+                      help="backtest: forecast the last test window (from its origin, model fitted at that origin) and compare to actuals; "
+                           "future: forecast after the last observed day with the model refitted on all data")
+    names = [m["name"] for m in all_models if m["available" if mode == "backtest" else "available_future"]]
+    model = c[1].selectbox("Model", names, index=names.index("lightgbm") if "lightgbm" in names else 0, format_func=lambda m: LABELS[m])
     horizon = c[2].select_slider("Horizon (days)", [7, 14, 21, 28], value=28)
-    mode = c[3].radio("Mode", ["backtest", "future"], help="backtest: forecast the final 28 observed days and compare to actuals; future: forecast beyond the data")
     if st.button("Run forecast", type="primary") or "fc" not in st.session_state or st.session_state.get("fc_key") != (sku, model, horizon, mode):
         with st.spinner("Forecasting…" + (" (LSTM runs in a separate process)" if model == "lstm" else "")):
             st.session_state.fc = post("/forecast", {"sku": sku, "model": model, "horizon": horizon, "mode": mode})
@@ -37,14 +39,18 @@ def page():
         k[2].metric("MAE", f"{r['metrics']['MAE']:.2f}")
         k[3].metric("RMSE", f"{r['metrics']['RMSE']:.2f}")
         k[4].metric("WAPE", f"{r['metrics']['WAPE']:.2f}" if r["metrics"]["WAPE"] is not None else "–")
-    st.caption(f"Prediction stored in the database (request id {r['request_id']}).")
+    st.caption(f"Produced live by the trained {LABELS[r['model']]} model; prediction stored in the database (request id {r['request_id']}). "
+               "Closed days (learned operating calendar) are forecast as zero.")
 
     st.subheader("All models on this SKU (stored rolling-origin backtests)")
     bt = pd.DataFrame(get(f"/backtest/{sku}")["rows"])
     if len(bt):
-        origin = st.selectbox("Origin", sorted(bt.origin.unique()), index=len(bt.origin.unique()) - 1)
+        odates = bt.groupby("origin").date.min().map(lambda d: (pd.Timestamp(d) - pd.Timedelta(days=1)).strftime("%Y-%m-%d"))
+        origin = st.selectbox("Origin", sorted(bt.origin.unique()), index=len(bt.origin.unique()) - 1, format_func=lambda o: f"{odates[o]} (day {o})")
         b = bt[bt.origin == origin]
-        sel = st.multiselect("Models", list(LABELS), default=["seasonal_naive", "arima", "lightgbm", "lstm"], format_func=lambda m: LABELS[m])
+        present = set(b.model)
+        sel = st.multiselect("Models", [m for m in LABELS if m in present], default=[m for m in ["seasonal_naive", "arima", "lightgbm", "lstm"] if m in present],
+                             format_func=lambda m: LABELS[m])
         fig = go.Figure()
         a = b[b.model == b.model.iloc[0]].sort_values("date")
         fig.add_scatter(x=a.date, y=a.y, name="Actual", line=dict(color=ACTUAL, width=2.5))

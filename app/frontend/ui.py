@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 MODEL_ORDER = ["naive", "seasonal_naive", "moving_average", "arima", "random_forest", "xgboost", "lightgbm", "lstm"]
 MODEL_COLOR = {m: SERIES[i] for i, m in enumerate(MODEL_ORDER)}
-LABELS = {"naive": "Naive", "seasonal_naive": "Seasonal Naive", "moving_average": "Moving Avg (28)", "arima": "AutoARIMA",
+LABELS = {"naive": "Naive", "seasonal_naive": "Seasonal Naive", "moving_average": "Moving Average", "arima": "AutoARIMA",
           "random_forest": "Random Forest", "xgboost": "XGBoost", "lightgbm": "LightGBM", "lstm": "LSTM"}
 ACTUAL = "#191919"
 
@@ -22,3 +22,15 @@ def layout(fig: go.Figure, title: str | None = None, height: int = 380, ytitle: 
 
 def fmt_num(v: float, d: int = 0) -> str:
     return "–" if v is None else f"{v:,.{d}f}"
+
+
+def fmt_pct(v: float | None, d: int = 1) -> str:
+    return "–" if v is None else f"{100 * v:.{d}f}%"
+
+
+def policy_label(p: str) -> str:
+    """Inventory policy id (``baseline_ma28`` or ``<model>|<ss method>``) -> readable label."""
+    if p == "baseline_ma28":
+        return "Baseline (MA-28, no model)"
+    m, _, ss = p.partition("|")
+    return f"{LABELS.get(m, m)} + {ss} SS" if ss else LABELS.get(m, m)

@@ -114,7 +114,7 @@ stats["mean_invoice_value_top10"] = avg_basket.round(1).to_dict()
 pv = pn[pn["sales"] > 0].copy()
 pv["lp"] = np.log(pv["price"]); pv["lq"] = np.log(pv["sales"])
 el = []
-for sku, g in pv.groupby("StockCode", observed=True):
+for _sku, g in pv.groupby("StockCode", observed=True):
     if g["lp"].std() > 0.05 and len(g) >= 30:
         el.append(np.polyfit(g["lp"], g["lq"], 1)[0])
 el = np.array(el)

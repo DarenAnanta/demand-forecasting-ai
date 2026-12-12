@@ -14,9 +14,12 @@ def page():
 machine-learning and deep-learning forecasters on daily SKU demand and tests whether better forecasts lead to cheaper
 inventory policies in simulation.
 
-**Method.** Raw transactions → cleaning (duplicates, non-merchandise codes, cancellations matched to orders) → daily SKU panel →
-rolling-origin backtest with 3 origins × 28-day horizon → metrics (MAE, RMSE, MAPE, sMAPE, WAPE, RMSSE, adapted WRMSSE) →
-paired statistical tests → periodic-review (R, S) inventory simulation with assumed costs.
+**Method.** Raw transactions → cleaning (duplicates, non-merchandise codes; cancellations matched to orders *point-in-time*:
+a sale is removed only from the forecast origins after which it was cancelled) → daily SKU panel → operating calendar learned
+from history (closed days forecast as zero by every model) → rolling-origin backtest: 2 validation origins (tuning) + 3 test
+origins × 28-day horizon → metrics (MAE, RMSE, MAPE, WAPE, RMSSE, adapted WRMSSE) → bootstrap CIs, Diebold-Mariano,
+Wilcoxon and Friedman tests, residual analysis and ablations → periodic-review (R, S) inventory simulation (fill-rate based
+safety stock, normal and empirical) with assumed, configurable costs.
 """)
     rep = a["data_report"]
     c = st.columns(4)
@@ -26,7 +29,13 @@ paired statistical tests → periodic-review (R, S) inventory simulation with as
     c[3].metric("Modelled SKUs", f"{rep['n_skus_selected']:,}")
     st.write("**Cleaning steps (rows removed):**")
     st.dataframe(pd.Series(rep["cleaning"], name="rows").to_frame(), width="stretch")
-    st.write("**Rolling origins:**", ", ".join(rep["origins"].values()))
+    o = rep.get("origins", {})
+    if "test" in o:
+        st.write("**Validation origins (tuning):**", ", ".join(o["validation"].values()))
+        st.write("**Test origins (final evaluation):**", ", ".join(o["test"].values()))
+    cal = a.get("operating_calendar") or {}
+    if cal:
+        st.write("**Operating calendar (learned):**", cal)
     st.write("**Inventory assumptions:**"); st.json(a["inventory_assumptions"])
     st.subheader("Limitations")
     for item in a["limitations"]:

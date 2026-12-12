@@ -1,0 +1,16 @@
+# Lint configuration (used locally and in CI: `ruff check .`)
+line-length = 170
+target-version = "py312"
+extend-exclude = ["notebooks", "artifacts", "data"]
+
+[lint]
+select = ["E", "F", "W", "B", "I"]
+# E702: short `a; b` statements are used deliberately in plotting code.
+# B905: zip() over arrays of equal length by construction.
+ignore = ["E702", "B905"]
+
+[lint.isort]
+known-first-party = ["src", "app", "scripts", "tests"]
+
+[lint.per-file-ignores]
+"scripts/build_notebooks.py" = ["E501"]  # notebook markdown cells
