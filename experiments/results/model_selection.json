@@ -1,0 +1,64 @@
+{
+  "rule": "(DECISION_LOG D-026, fixed before the final run):\n1. Primary metric: adapted WRMSSE, mean over the test origins.\n2. A model is declared *worse* than the lowest-WRMSSE model only if BOTH the\n   paired SKU-bootstrap 95% CI of the WRMSSE difference excludes 0 AND the\n   Diebold-Mariano test on the revenue-weighted scaled squared error is\n   significant after Holm correction (alpha = 0.05). Models not declared worse\n   form the top group.\n3. Within the top group the recommended model has the best mean rank over\n   RMSSE, WAPE, MAE and |bias|; ties are broken by lower compute time.",
+  "lowest_wrmsse": "lstm",
+  "top_group": [
+    "xgboost",
+    "lightgbm",
+    "lstm",
+    "random_forest",
+    "naive"
+  ],
+  "recommended": "xgboost",
+  "top_group_table": [
+    {
+      "model": "xgboost",
+      "WRMSSE": 0.7005497892976149,
+      "RMSSE": 0.7645550191205425,
+      "WAPE": 0.9741365385198072,
+      "MAE": 10.32239818572998,
+      "abs_bias": 0.1545853167772293,
+      "mean_rank": 2.0,
+      "compute_s": 13.365492916995814
+    },
+    {
+      "model": "lightgbm",
+      "WRMSSE": 0.6893258610351377,
+      "RMSSE": 0.7727661292914523,
+      "WAPE": 0.9980870078605943,
+      "MAE": 10.576189041137695,
+      "abs_bias": 0.09345453977584839,
+      "mean_rank": 2.0,
+      "compute_s": 18.103392333296746
+    },
+    {
+      "model": "lstm",
+      "WRMSSE": 0.6331833107883416,
+      "RMSSE": 0.7795419994076787,
+      "WAPE": 1.012258629970005,
+      "MAE": 10.726357460021973,
+      "abs_bias": 0.036634624004364014,
+      "mean_rank": 2.5,
+      "compute_s": 166.54909013933502
+    },
+    {
+      "model": "random_forest",
+      "WRMSSE": 0.6560935608635909,
+      "RMSSE": 0.8229287388707356,
+      "WAPE": 1.0996242770866247,
+      "MAE": 11.65212345123291,
+      "abs_bias": 0.12037058919668198,
+      "mean_rank": 3.75,
+      "compute_s": 77.29831623598389
+    },
+    {
+      "model": "naive",
+      "WRMSSE": 0.9385728658330129,
+      "RMSSE": 0.9527475787087542,
+      "WAPE": 1.4062235080124117,
+      "MAE": 14.900989532470703,
+      "abs_bias": 0.15072551369667053,
+      "mean_rank": 4.75,
+      "compute_s": 0.001162041638356944
+    }
+  ]
+}

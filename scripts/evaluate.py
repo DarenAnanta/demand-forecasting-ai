@@ -385,7 +385,7 @@ def main() -> None:
     fig, ax = plt.subplots(figsize=(10, 4))
     for w in windows:
         ax.plot(w["dates"], w["y"].sum(0), color="#191919", lw=2, label="Actual" if w is windows[0] else None)
-        for m in [best] + [x for x in ["seasonal_naive", "arima"] if x != best and x in models]:
+        for m in [best] + [x for x in ["arima", "lightgbm"] if x != best and x in models]:
             ax.plot(w["dates"], w["f"][m].sum(0), color=COLORS[m], lw=1.4, label=model_label(m) if w is windows[0] else None)
         ax.axvline(w["dates"][0], color="#bbbbbb", lw=1, ls="--")
     ax.set_title("Total daily demand of the modelled SKUs: actual vs forecasts (each test window starts at a dashed line)")
@@ -406,7 +406,8 @@ def main() -> None:
         a = abl.sort_values("delta_WRMSSE")
         ax.barh([model_label(v) for v in a.variant], a.delta_WRMSSE, color=[COLORS[b] for b in a.base], height=0.6)
         for y, v in enumerate(a.delta_WRMSSE):
-            ax.text(v, y, f" {v:+.3f}", va="center", fontsize=8, color=TEXT2)
+            ax.text(v, y, f" {v:+.3f} " if v >= 0 else f"{v:+.3f}  ", va="center", ha="left" if v >= 0 else "right", fontsize=8, color=TEXT2)
+        ax.margins(x=0.12)
         ax.axvline(0, color="#8a8a8a", lw=1)
         ax.set_xlabel("Δ WRMSSE vs the full model (positive = removing the component hurts)")
         ax.set_title("Ablation study (3 test origins)")

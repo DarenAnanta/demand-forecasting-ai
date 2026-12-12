@@ -115,8 +115,15 @@ def main() -> None:
             price = sku_price(panel, o)
             init = params.initial_cover_days * panel.Y[:, o - 27: o + 1].mean(1)
             for name, S in build_policies(o, params, model_list).items():
-                kpi = evaluate(simulate(actual[o], S, init, params), actual[o], price, params)
-                rows.append({"origin": o, "origin_date": str(panel.dates[o].date()), "policy": name, **aggregate(kpi)})
+                sim = simulate(actual[o], S, init, params)
+                kpi = evaluate(sim, actual[o], price, params)
+                # diagnostic: lost units on days whose single-day demand exceeds the order-up-to level of the
+                # last review (no reasonable safety stock can serve them: wholesale spikes)
+                last_review = (np.arange(H) // params.review_period_days) * params.review_period_days
+                oversize = actual[o] > S[:, last_review]
+                rows.append({"origin": o, "origin_date": str(panel.dates[o].date()), "policy": name, **aggregate(kpi),
+                             "lost_units_oversize_days": float(sim.lost[oversize].sum()),
+                             "demand_units": float(actual[o].sum())})
                 if keep_sku:
                     per_sku.append(pd.DataFrame({"origin": o, "policy": name, "sku": panel.sku_ids, **kpi}))
         return pd.DataFrame(rows), (pd.concat(per_sku, ignore_index=True) if keep_sku else None)
@@ -144,7 +151,13 @@ def main() -> None:
     res_main.to_csv(OUT / "inventory_by_window.csv", index=False)
     per_sku.to_parquet(run_dir / "inventory_per_sku.parquet", index=False)
     pooled = pooled_table(res_main)
+    g = res_main.groupby("policy")
+    pooled["lost_share_oversize_days"] = g["lost_units_oversize_days"].sum() / g["lost_units"].sum()
+    pooled["fill_rate_excl_oversize_days"] = 1 - (g["lost_units"].sum() - g["lost_units_oversize_days"].sum()) / sum(demand_total.values())
     pooled.to_csv(OUT / "inventory_summary.csv")
+    fill_by_window = res_main.assign(fill_rate=1 - res_main.lost_units / res_main.demand_units).pivot(
+        index="policy", columns="origin_date", values="fill_rate")
+    fill_by_window.to_csv(OUT / "inventory_fill_by_window.csv")
 
     # ---- service-level grid -> cost-fill curves and cost at matched achieved fill rate ------
     grid_rows = []
@@ -218,6 +231,7 @@ def main() -> None:
                "test_windows": [str(panel.dates[o].date()) for o in test_o],
                "error_history_windows": {str(panel.dates[o].date()): [str(panel.dates[p].date()) for p in past(o)] for o in test_o},
                "assumptions": icfg, "pooled": pooled.reset_index().to_dict(orient="records"),
+               "fill_rate_by_window": fill_by_window.reset_index().to_dict(orient="records"),
                "matched_fill_grid": fill_grid.tolist(),
                "cost_at_matched_fill": matched.reset_index().rename(columns={"index": "policy"}).to_dict(orient="records"),
                "wilcoxon_vs_baseline": tests.to_dict(orient="records"),

@@ -65,6 +65,12 @@ def wrmsse_from_counts(counts: np.ndarray, y: np.ndarray, f: np.ndarray, train: 
     """
     vals = []
     for G in onehots:
+        if G.shape[0] == G.shape[1] and np.array_equal(G, np.eye(G.shape[0])):  # bottom (SKU) level: weights only
+            r = M.rmsse(y, f, M.rmsse_scale(train))
+            w = counts * rev
+            ok = np.isfinite(r) & (w > 0)
+            vals.append(float(np.sum(w[ok] * r[ok]) / w[ok].sum()) if ok.any() else np.nan)
+            continue
         W = G * counts[:, None]
         keep = W.sum(axis=0) > 0
         W = W[:, keep]
