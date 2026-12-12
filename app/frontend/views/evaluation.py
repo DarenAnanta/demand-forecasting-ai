@@ -44,7 +44,8 @@ def page():
     tt = t.sort_values(metric)
     fig = go.Figure(go.Bar(y=tt.Model, x=tt[metric], orientation="h", marker_color=[MODEL_COLOR[m] for m in tt.model],
                            text=tt[metric].round(3), textposition="outside", hovertemplate="%{y}: %{x:.4f}<extra></extra>"))
-    if metric == "WRMSSE":
+    if metric == "WRMSSE":  # value labels inside the bars so they do not collide with the CI whiskers
+        fig.update_traces(textposition="inside", insidetextanchor="end", textfont=dict(color="white"))
         fig.update_traces(error_x=dict(type="data", symmetric=False, array=tt.WRMSSE_ci_high - tt.WRMSSE, arrayminus=tt.WRMSSE - tt.WRMSSE_ci_low,
                                        color="#8a8a8a"))
     a.plotly_chart(layout(fig, f"{metric} — test windows", 380).update_layout(hovermode="closest").update_yaxes(autorange="reversed"), width="stretch")
