@@ -16,6 +16,9 @@ docker compose up -d
 docker compose down               # keeps the pgdata volume; add -v to delete the database
 ```
 
+Host ports can be changed without editing the file: `API_PORT=8200 UI_PORT=8701 docker compose up -d`.
+For a lighter local demo without Docker, see `make demo` in [DEMO_GUIDE.md](../DEMO_GUIDE.md).
+
 At start-up the API copies the backtest runs of the served run tag from
 `artifacts/results/<tag>/runs_*.json` into PostgreSQL. This step is idempotent, so restarting inserts nothing
 new, and it is what populates the **Experiment Tracking** page. Every API forecast and inventory request is
@@ -39,6 +42,14 @@ also stored in the `prediction_requests` table.
 | Dashboard (container) | all 7 pages rendered in headless Chrome via `scripts/take_screenshots.py`; Experiment Tracking shows the 40 PostgreSQL runs |
 | Container logs | no errors from the application. The only two `ERROR` lines came from manual `psql` queries that used a wrong table name. |
 | Memory usage | api ≈ 430 MB, dashboard ≈ 170 MB, db ≈ 30 MB |
+
+## Re-verification (2026-12-13, demo preparation)
+
+The image was rebuilt with the dashboard changes (cached build, 8 s) and started on ports 8200/8701. API sync:
+`0 new` (the pgdata volume already held the 40 runs). The end-to-end API script passed 88/88 against the
+container, the dashboard AppTest suite passed 43/43 against the container API, and all 7 pages of the
+containerised dashboard rendered in headless Chrome. Memory: api 1.1 GB (after forecasts and portfolio risk),
+dashboard 0.18 GB, db 0.06 GB. The stack was then stopped with `docker compose down` and `colima stop`.
 
 ## Notes and limitations
 

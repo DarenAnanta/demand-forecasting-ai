@@ -34,3 +34,11 @@ def policy_label(p: str) -> str:
         return "Baseline (MA-28, no model)"
     m, _, ss = p.partition("|")
     return f"{LABELS.get(m, m)} + {ss} SS" if ss else LABELS.get(m, m)
+
+
+def default_index(names: list[str], preferred: str | None) -> int:
+    """Index of the preferred model (the recommended one), falling back to LightGBM, then the first entry."""
+    for m in (preferred, "lightgbm"):
+        if m in names:
+            return names.index(m)
+    return 0

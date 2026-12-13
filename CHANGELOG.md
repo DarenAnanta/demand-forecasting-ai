@@ -2,6 +2,20 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.0.1] — 2026-12-13 (demo preparation)
+
+### Added
+- `DEMO_GUIDE.md`: start/stop commands, every dashboard page, a 15-minute demo script, API examples, troubleshooting, test evidence.
+- `scripts/demo.sh` and `make demo` / `demo-stop` / `demo-status`: prerequisite check, API + dashboard in the background, separate demo database `artifacts/demo/dfai_demo.db`, ports configurable with `API_PORT` / `UI_PORT`.
+- Inventory page: expander with every simulation assumption and the simulation rules (policy, baseline, costs, ROP meaning); notes that the policy comparison is pre-computed with the default assumptions and that the projected stock below zero means shortfall.
+- Experiment Tracking: caption explaining that `created_at` is the sync time (ISSUE-024).
+
+### Changed
+- Forecasting and inventory pages default to the recommended model (XGBoost) instead of LightGBM.
+- `docker-compose.yml`: host ports configurable (`API_PORT`, `UI_PORT`; defaults unchanged).
+- `make mlflow` binds 127.0.0.1:5001 (port 5000 is taken by AirPlay Receiver on macOS, ISSUE-026).
+- `scripts/take_screenshots.py`: `DASHBOARD_URL` and `SCREENSHOT_DIR` overrides.
+
 ## [2.0.0] — 2026-12-13 (branch `fix/v2-methodology`)
 
 Methodology fixes from `PROJECT_AUDIT_REPORT.md`; all results regenerated (run `v2`). v1 is tagged

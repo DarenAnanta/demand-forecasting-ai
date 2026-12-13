@@ -5,13 +5,14 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from app.frontend.api_client import get, guard, post
-from app.frontend.ui import ACTUAL, LABELS, MODEL_COLOR, SERIES, layout
+from app.frontend.ui import ACTUAL, LABELS, MODEL_COLOR, SERIES, default_index, layout
 
 
 @guard
 def page():
     st.title("Demand Forecasting")
     all_models = get("/models")
+    rec_model = get("/overview").get("recommended_model")  # pre-registered rule (Model Evaluation page)
     prods = pd.DataFrame(get("/products"))
     DESC = dict(zip(prods.sku, prods.description))
     c = st.columns([2, 1, 1, 1])
@@ -20,7 +21,7 @@ def page():
                       help="backtest: forecast the last test window (from its origin, model fitted at that origin) and compare to actuals; "
                            "future: forecast after the last observed day with the model refitted on all data")
     names = [m["name"] for m in all_models if m["available" if mode == "backtest" else "available_future"]]
-    model = c[1].selectbox("Model", names, index=names.index("lightgbm") if "lightgbm" in names else 0, format_func=lambda m: LABELS[m])
+    model = c[1].selectbox("Model", names, index=default_index(names, rec_model), format_func=lambda m: LABELS[m])
     horizon = c[2].select_slider("Horizon (days)", [7, 14, 21, 28], value=28)
     if st.button("Run forecast", type="primary") or "fc" not in st.session_state or st.session_state.get("fc_key") != (sku, model, horizon, mode):
         with st.spinner("Forecasting…" + (" (LSTM runs in a separate process)" if model == "lstm" else "")):

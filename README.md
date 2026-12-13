@@ -228,10 +228,13 @@ make evaluate      # tables, statistical tests, figures -> experiments/results/
 make inventory     # inventory simulation -> experiments/results/
 make test          # tests with coverage;  make lint
 
+make demo          # API + dashboard in the background (separate demo DB); stop with: make demo-stop
 make api           # http://127.0.0.1:8000/docs
 make dashboard     # http://127.0.0.1:8501 (second terminal)
-make mlflow        # MLflow UI on the stored runs
+make mlflow        # MLflow UI on http://127.0.0.1:5001 (stored runs)
 ```
+
+**Demo walkthrough:** [DEMO_GUIDE.md](DEMO_GUIDE.md) (in Indonesian) covers start-up, every page, a 15-minute demo script and troubleshooting.
 
 **Docker** (tested with colima; verification log in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)): run
 `make data experiment` first, then `make docker-up` to start PostgreSQL, the API and the dashboard. The data

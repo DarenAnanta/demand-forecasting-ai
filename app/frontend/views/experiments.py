@@ -31,6 +31,8 @@ def page():
     c[2].metric("Runs shown", len(view))
     st.dataframe(view.sort_values(["origin_date", "WRMSSE"]).style.format({c: "{:.3f}" for c in ["train_time_s", "infer_time_s", *mcols]}),
                  hide_index=True, width="stretch", height=360)
+    st.caption("`created_at` is when the row was copied into this database at API start-up, not when the experiment ran. "
+               "The run's provenance (git commit, seed, data fingerprint) is in the reproducibility record below.")
     sel = st.selectbox("Inspect run", r["id"], format_func=lambda i: f"#{i} {r.set_index('id').loc[i, 'model']} @ {r.set_index('id').loc[i, 'origin_date']}")
     row = r.set_index("id").loc[sel]
     a, b = st.columns(2)

@@ -138,3 +138,16 @@ Branch `fix/v2-methodology`; baseline v1 di-tag `v1-audit-baseline`; artefak v1 
 
 **Belum dikerjakan / butuh persetujuan**: remote GitHub + push (CI nyata), merge ke `main`, M5 (akses Kaggle), metode intermittent, perluasan literature review, deployment cloud.
 
+## 2026-12-13: Persiapan demo (Tahap 1)
+
+- Diperiksa: README, FINAL_PROJECT_REPORT, PROJECT_AUDIT_REPORT, DEPLOYMENT, backend/frontend, artefak `v2`.
+- Ditambahkan `scripts/demo.sh` + `make demo` (DB demo terpisah) dan `DEMO_GUIDE.md`.
+- Dashboard: panel asumsi simulasi inventory, default ke model yang direkomendasikan, caption `created_at`.
+- Pengujian:
+  - `pytest` 77 lulus; ruff bersih;
+  - API end-to-end 88/88 (lokal dan Docker + PostgreSQL);
+  - 7 halaman + 36 interaksi widget 43/43 (lokal dan terhadap API Docker);
+  - render Chrome headless untuk semua halaman (lokal dan kontainer).
+- Checksum 92 berkas data/hasil/model/config identik sebelum dan sesudah pengujian.
+- Issue baru: ISSUE-026 (port MLflow), ISSUE-027 (race restart demo), ISSUE-028 (tie-break rekomendasi, untuk paper).
+

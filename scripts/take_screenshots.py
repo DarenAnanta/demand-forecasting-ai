@@ -1,8 +1,9 @@
 """Dashboard screenshots via the Chrome DevTools Protocol.
 
 Waits (real time) until each Streamlit page stops changing, then captures the full page into
-docs/screenshots/. Needs the API (:8000) and dashboard (:8501) running and a local Chrome/Chromium.
+docs/screenshots/. Needs the API and dashboard running and a local Chrome/Chromium.
 Usage:  CHROME=/path/to/chrome python scripts/take_screenshots.py [page ...]
+Optional: DASHBOARD_URL (default http://localhost:8501), SCREENSHOT_DIR (default docs/screenshots).
 """
 import asyncio
 import base64
@@ -17,7 +18,8 @@ from pathlib import Path
 
 import websockets
 
-OUT = Path(__file__).resolve().parents[1] / "docs" / "screenshots"
+OUT = Path(os.environ.get("SCREENSHOT_DIR") or Path(__file__).resolve().parents[1] / "docs" / "screenshots")
+BASE = os.environ.get("DASHBOARD_URL", "http://localhost:8501").rstrip("/")
 CH = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 PROF = tempfile.mkdtemp(prefix="dfai-chrome-")
 PAGES = {"overview": "", "data_explorer": "data_explorer", "forecasting": "forecasting", "evaluation": "evaluation",
@@ -44,7 +46,7 @@ async def main(names):
                     if m.get("id") == i:
                         return m.get("result", {})
             for name in names:
-                await call("Page.navigate", url=f"http://localhost:8501/{PAGES[name]}")
+                await call("Page.navigate", url=f"{BASE}/{PAGES[name]}")
                 last, stable = None, 0
                 for _ in range(90):  # up to 45 s
                     await asyncio.sleep(0.5)

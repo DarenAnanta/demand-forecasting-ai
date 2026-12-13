@@ -3,7 +3,40 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from app.frontend.api_client import get, guard, post
-from app.frontend.ui import LABELS, MODEL_COLOR, SERIES, layout, policy_label
+from app.frontend.ui import LABELS, MODEL_COLOR, SERIES, default_index, layout, policy_label
+
+# Every simulation parameter with its meaning; values come from the API (configs/inventory.yaml).
+ASSUMPTION_ROWS = [
+    ("lead_time_days", "Lead time L (days)", "Days between placing and receiving an order"),
+    ("review_period_days", "Review period R (days)", "An order is placed every R days (periodic review)"),
+    ("service_level", "Target fill rate", "Share of demand units that should be served from stock"),
+    ("unit_cost_ratio", "Unit cost (× price)", "Purchase cost per unit as a share of the observed selling price"),
+    ("holding_cost_rate_annual", "Holding cost (× unit cost / year)", "Charged daily on end-of-day stock"),
+    ("ordering_cost", "Ordering cost (£ / order)", "Fixed cost per purchase order per SKU"),
+    ("stockout_penalty_ratio", "Stockout penalty (× price / lost unit)", "Unmet demand is lost (no backorders)"),
+    ("initial_cover_days", "Initial stock (days of cover)", "Starting stock = this many days of mean recent demand"),
+    ("overstock_cover_days", "Overstock threshold (days of cover)", "Stock above this many days of demand is flagged"),
+    ("service_level_grid", "Target fill-rate grid", "Targets used for the cost vs fill-rate curve"),
+    ("lead_time_grid", "Lead-time sensitivity (days)", "Lead times re-simulated for robustness"),
+    ("cost_multiplier_grid", "Cost multipliers", "Holding × ordering × stockout cost scaled by these factors (27 scenarios)"),
+]
+
+
+def assumptions_table(a: dict) -> pd.DataFrame:
+    return pd.DataFrame([{"Parameter": label, "Value": str(a[k]), "Meaning": meaning} for k, label, meaning in ASSUMPTION_ROWS if k in a])
+
+
+def simulation_rules() -> None:
+    st.markdown(
+        "- **Policy:** periodic review (R, S) with lost sales. Each day: receive orders due today → on a review day order "
+        "S − inventory position → serve demand from stock (unmet demand is lost) → charge holding cost on the remaining stock.\n"
+        "- **Model policies:** S = model forecast over the next R + L days + safety stock. *normal* SS uses the model's daily "
+        "RMSE; *empirical* SS uses the model's (R + L)-day cumulative errors. Both use only backtest windows that ended "
+        "on or before the origin (no look-ahead).\n"
+        "- **Baseline (no model):** constant S = mean of the last 28 days × (R + L) + normal safety stock from the 28-day SD.\n"
+        "- **Costs** = holding + ordering + stockout penalty, all from the assumed ratios above. They allow a *relative* "
+        "comparison of policies only.\n"
+        "- **Reorder point** is shown as a continuous-review reference (μ·L + z·σ·√L); the simulated policy orders up to S.")
 
 
 @guard
@@ -11,8 +44,12 @@ def page():
     st.title("Inventory Optimization")
     st.warning("The dataset contains no inventory, cost or lead-time data. All parameters below are **experimental assumptions** "
                "(defaults from configs/inventory.yaml) and results are simulations, not the retailer's real costs.")
+    with st.expander("Simulation assumptions and rules (configs/inventory.yaml)"):
+        st.dataframe(assumptions_table(get("/inventory/summary")["assumptions"]), hide_index=True, width="stretch")
+        simulation_rules()
     tab1, tab2, tab3 = st.tabs(["Single SKU", "Portfolio risk", "Policy comparison"])
     all_models = get("/models")
+    rec_model = get("/overview").get("recommended_model")  # pre-registered rule (Model Evaluation page)
     with tab1:
         prods = pd.DataFrame(get("/products"))
         DESC = dict(zip(prods.sku, prods.description))
@@ -21,7 +58,7 @@ def page():
         mode = c[3].radio("Mode", ["backtest", "future"], key="inv_mode",
                           help="backtest also simulates the baseline and the forecast policy against the actual demand of the last test window")
         models = [m["name"] for m in all_models if m["available" if mode == "backtest" else "available_future"]]
-        model = c[1].selectbox("Forecast model", models, index=models.index("lightgbm") if "lightgbm" in models else 0, format_func=lambda m: LABELS[m], key="inv_model")
+        model = c[1].selectbox("Forecast model", models, index=default_index(models, rec_model), format_func=lambda m: LABELS[m], key="inv_model")
         ss_method = c[2].radio("Safety stock", ["empirical", "normal"], key="inv_ss",
                                help="empirical: from the model's past cumulative forecast errors (distribution-free); normal: normal approximation")
         with st.expander("Assumptions (all editable)", expanded=True):
@@ -63,6 +100,8 @@ def page():
         fig.add_scatter(x=r["dates"], y=rec["projected_stock_no_order"], name="Projected stock (no new order)", line=dict(color=SERIES[7], width=1.5, dash="dot"))
         fig.add_hline(y=rec["reorder_point"], line_dash="dash", line_color=SERIES[3], annotation_text="ROP")
         st.plotly_chart(layout(fig, "Forecast demand and projected stock", 360, "Units"), width="stretch")
+        st.caption("Projected stock = current inventory minus cumulative forecast, without any new order; values below zero "
+                   "show the expected shortfall if nothing is ordered. The inputs above change only this Single SKU view.")
         if rec.get("simulation"):
             st.subheader("Simulation on actual demand (last test window)")
             sim = rec["simulation"]
@@ -79,7 +118,7 @@ def page():
         c = st.columns(4)
         mode2 = c[1].radio("Mode", ["future", "backtest"], key="risk_mode")
         models2 = [m["name"] for m in all_models if m["available" if mode2 == "backtest" else "available_future"]]
-        m2 = c[0].selectbox("Model", models2, index=models2.index("lightgbm") if "lightgbm" in models2 else 0, format_func=lambda m: LABELS[m], key="risk_model")
+        m2 = c[0].selectbox("Model", models2, index=default_index(models2, rec_model), format_func=lambda m: LABELS[m], key="risk_model")
         ss2 = c[2].radio("Safety stock", ["empirical", "normal"], key="risk_ss")
         sort = c[3].selectbox("Sort by", ["stockout_risk_lead_time", "days_of_cover", "recommended_order_value", "forecast_total"])
         with st.spinner("Computing the policy for every SKU…"):
@@ -99,6 +138,9 @@ def page():
         summ = inv["summary"]
         if not summ:
             st.warning("Run scripts/run_inventory.py first."); return
+        st.info("These results were pre-computed by scripts/run_inventory.py with the default assumptions (table in "
+                "*Simulation assumptions and rules* above), for all 1,092 SKUs over the 3 test windows. "
+                "Editing the inputs in the Single SKU tab does not change them.")
         st.write(f"Simulated test windows: {', '.join(summ['test_windows'])}; target fill rate {summ['service_level_target_fill_rate']:.0%}. "
                  "Safety stocks use only forecast errors from windows that ended before each origin. " + inv["note"])
         pooled = pd.DataFrame(inv["pooled"])

@@ -1,7 +1,7 @@
 PY ?= .venv/bin/python
 TAG ?= v2
 
-.PHONY: help setup data eda tune experiment ablation evaluate inventory pipeline api dashboard test lint sync-db mlflow docker-up docker-down
+.PHONY: help setup data eda tune experiment ablation evaluate inventory pipeline api dashboard demo demo-stop demo-status test lint sync-db mlflow docker-up docker-down
 
 help:             ## list targets
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ -/'
@@ -38,6 +38,15 @@ api:              ## FastAPI on :8000 (docs at /docs)
 dashboard:        ## Streamlit on :8501 (needs the API)
 	$(PY) -m streamlit run app/frontend/app.py
 
+demo:             ## local demo: API + dashboard in the background, separate demo DB (see DEMO_GUIDE.md)
+	scripts/demo.sh start
+
+demo-stop:        ## stop the local demo started with `make demo`
+	scripts/demo.sh stop
+
+demo-status:      ## show whether the local demo is running
+	scripts/demo.sh status
+
 test:             ## unit, integration, API and dashboard tests with coverage
 	$(PY) -m pytest -q --cov=src --cov=app --cov-report=term-missing:skip-covered
 
@@ -47,10 +56,10 @@ lint:
 sync-db:          ## copy run records of $(TAG) into the database (idempotent)
 	$(PY) scripts/sync_runs_to_db.py --tag $(TAG)
 
-mlflow:
-	$(PY) -m mlflow ui --backend-store-uri sqlite:///mlflow.db
+mlflow:           ## MLflow UI on http://127.0.0.1:5001 (port 5000 is taken by AirPlay on macOS)
+	$(PY) -m mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5001
 
-docker-up:        ## API + dashboard + PostgreSQL (run `make data experiment` first)
+docker-up:        ## API + dashboard + PostgreSQL (run `make data experiment` first; API_PORT/UI_PORT override ports)
 	docker compose up -d --build
 
 docker-down:
