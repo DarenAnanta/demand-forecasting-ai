@@ -387,11 +387,6 @@ The full list, with checked DOIs, is in [research/bibliography.bib](research/bib
 - Goltsos, T. E., Syntetos, A. A., Glock, C. H., & Ioannou, G. (2022). Inventory – forecasting: Mind the gap. *European Journal of Operational Research*, 299(2), 397–419. https://doi.org/10.1016/j.ejor.2021.07.040
 - Fildes, R., Ma, S., & Kolassa, S. (2022). Retail forecasting: Research and practice. *International Journal of Forecasting*, 38(4), 1283–1318. https://doi.org/10.1016/j.ijforecast.2019.06.004
 
-## Publication
-
-A journal manuscript based on this project is in preparation. The manuscript itself is not part of this
-repository; the code, configuration, tuning logs, tests and result tables needed to reproduce its numbers are.
-
 ## Author
 
 **Daren Ananta**, Informatics Engineering (Teknik Informatika), UIN Maulana Malik Ibrahim Malang, Indonesia.
