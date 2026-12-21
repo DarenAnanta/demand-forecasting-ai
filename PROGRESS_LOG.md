@@ -151,3 +151,20 @@ Branch `fix/v2-methodology`; baseline v1 di-tag `v1-audit-baseline`; artefak v1 
 - Checksum 92 berkas data/hasil/model/config identik sebelum dan sesudah pengujian.
 - Issue baru: ISSUE-026 (port MLflow), ISSUE-027 (race restart demo), ISSUE-028 (tie-break rekomendasi, untuk paper).
 
+
+## 2026-12-13: Riset jurnal dan naskah JUTI (Tahap 2–4)
+
+- Tahap 2: `research/journal_selection.md`. Pilihan: JUTI (ITS), SINTA 3 (SK 295/C/C3/KPT/2026), APC Rp0. Disetujui pengguna.
+- Tahap 3: `research/submission/juti/`:
+  - template resmi (tidak diubah, SHA-256 dicatat);
+  - `build/paper_JUTI.docx` dibangun dari template dengan `build_docx.py`;
+  - gambar 600 dpi dari CSV hasil (`make_figures.py`);
+  - penjelasan bahasa Indonesia.
+- Tahap 4:
+  - `check_numbers.py`: 102/102 angka di teks cocok dengan hasil;
+  - `check_references.py`: 36 DOI dicek ke Crossref/doi.org;
+  - validasi skema OOXML lulus;
+  - checklist template, simulasi reviewer, `revisi_tersisa.md`.
+- Checksum 92 berkas data/hasil/model/config tetap identik.
+- Belum: render di Microsoft Word (otomasi Word/Pages tidak merespons), data penulis, URL repositori.
+- Tidak ada yang dikirim ke jurnal.
