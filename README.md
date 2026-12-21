@@ -1,4 +1,49 @@
-# Machine Learning-Based Demand Forecasting and Inventory Optimization
+# Demand Forecasting & Inventory Optimization with Machine Learning
+
+**End-to-end ML system that forecasts daily demand for 1,092 retail SKUs with 8 models, tests the differences
+statistically, and turns the forecasts into inventory policies, served through a FastAPI backend and a
+Streamlit dashboard.**
+
+[![CI](https://github.com/DarenAnanta/demand-forecasting-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/DarenAnanta/demand-forecasting-ai/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+![Dashboard overview](docs/screenshots/overview.png)
+
+## At a glance
+
+| | |
+|---|---|
+| **Problem** | How much stock should a wholesaler hold for ~1,000 SKUs whose daily demand is mostly zero with large spikes? |
+| **Approach** | 8 forecasting models (baselines, AutoARIMA, Random Forest, XGBoost, LightGBM, LSTM) compared on a leakage-free rolling-origin backtest, then plugged into a fill-rate inventory policy and a cost simulation |
+| **Result** | Learned global models reach lower revenue-weighted error than AutoARIMA and the baselines (LSTM WRMSSE 0.633 vs 0.719), but only LSTM is significantly better, the gain sits at aggregate level, and per SKU the picture reverses. Accuracy rank and inventory cost are only weakly related (Spearman ρ = 0.24) |
+| **Engineering** | Reproducible pipeline (`make` targets, pinned versions, run manifests), FastAPI with 15 endpoints, 7-page Streamlit dashboard, SQL + MLflow experiment tracking, 76 tests, GitHub Actions CI, Docker Compose |
+
+**What this project demonstrates**
+
+- **Time-series ML done carefully:** point-in-time features, no test-set leakage, tuning on validation origins only, and a model-selection rule fixed before the final run.
+- **Honest evaluation:** confidence intervals, Diebold–Mariano, Wilcoxon and Friedman tests, an ablation study, and results reported even where they do not favour the most complex model.
+- **From model to decision:** forecasts are converted into safety stock, reorder points and order quantities, and evaluated by simulated cost and service level.
+- **Production-style delivery:** versioned model artifacts, a typed REST API, an interactive dashboard, tests, CI and containers.
+
+## Quick start
+
+```bash
+git clone https://github.com/DarenAnanta/demand-forecasting-ai.git && cd demand-forecasting-ai
+make setup        # Python 3.12 virtual env (uv) + dependencies; macOS: brew install libomp
+make data         # download the UCI dataset (checksum-verified) and build the daily panel
+make experiment   # train and backtest all 8 models
+make demo         # start the API (http://127.0.0.1:8000/docs) and dashboard (http://127.0.0.1:8501)
+```
+
+Full instructions are in [Installation](#installation) and [Usage](#usage). The tests run on synthetic
+fixtures, so `make test` works without downloading the dataset.
+
+## About this project
 
 A reproducible research system. It forecasts daily SKU demand with **8 models** (Naive, Seasonal Naive,
 Moving Average, AutoARIMA, Random Forest, XGBoost, LightGBM, LSTM) and compares them with **rolling-origin
@@ -211,7 +256,7 @@ Requirements: Python 3.12 and [uv](https://docs.astral.sh/uv/) (or pip). On macO
 for XGBoost and LightGBM.
 
 ```bash
-git clone <repo-url> demand-forecasting-ai && cd demand-forecasting-ai
+git clone https://github.com/DarenAnanta/demand-forecasting-ai.git && cd demand-forecasting-ai
 make setup                # .venv + requirements-dev.txt
 cp .env.example .env      # optional locally; required for Docker (POSTGRES_PASSWORD)
 ```
@@ -290,8 +335,8 @@ artifacts/       models/, results/, logs/                    (git-ignored)
 docs/            dataset assessment, EDA findings, deployment log, screenshots
 experiments/     results/ (generated tables), tuning/ (tuning trials)
 notebooks/       01_eda.ipynb, 02_results.ipynb (executed)
-reports/figures  figures used in docs and the paper
-research/        literature review, gap, methodology, design, bibliography.bib, paper drafts
+reports/figures  figures used in the documentation
+research/        literature review, research gap, methodology, experimental design, bibliography.bib
 scripts/         download, prepare, eda, tune, run_experiments, evaluate, run_inventory, ...
 src/             data, features, models, forecasting, evaluation, inventory, storage, utils
 tests/           pytest suite
@@ -327,7 +372,7 @@ Project logs: [PROGRESS_LOG.md](PROGRESS_LOG.md), [DECISION_LOG.md](DECISION_LOG
 - Probabilistic forecasts (quantile GBMs, DeepAR-type models) and policies optimised on the forecast distribution.
 - Intermittent-demand methods (Croston, SBA, TSB) and spike-aware safety stock for wholesale orders.
 - More origins (or a second dataset such as M5) for stronger tests; forecast combinations.
-- CI run on GitHub once a remote exists; scheduled retraining; authentication for the API.
+- Scheduled retraining and authentication for the API.
 
 ## References
 
@@ -341,6 +386,16 @@ The full list, with checked DOIs, is in [research/bibliography.bib](research/bib
 - Syntetos, A. A., Boylan, J. E., & Croston, J. D. (2005). On the categorization of demand patterns. *Journal of the Operational Research Society*, 56(5), 495–503. https://doi.org/10.1057/palgrave.jors.2601841
 - Goltsos, T. E., Syntetos, A. A., Glock, C. H., & Ioannou, G. (2022). Inventory – forecasting: Mind the gap. *European Journal of Operational Research*, 299(2), 397–419. https://doi.org/10.1016/j.ejor.2021.07.040
 - Fildes, R., Ma, S., & Kolassa, S. (2022). Retail forecasting: Research and practice. *International Journal of Forecasting*, 38(4), 1283–1318. https://doi.org/10.1016/j.ijforecast.2019.06.004
+
+## Publication
+
+A journal manuscript based on this project is in preparation. The manuscript itself is not part of this
+repository; the code, configuration, tuning logs, tests and result tables needed to reproduce its numbers are.
+
+## Author
+
+**Daren Ananta**, Informatics Engineering (Teknik Informatika), UIN Maulana Malik Ibrahim Malang, Indonesia.
+GitHub: [@DarenAnanta](https://github.com/DarenAnanta)
 
 ## License
 

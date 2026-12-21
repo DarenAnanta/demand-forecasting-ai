@@ -49,3 +49,9 @@ mlflow.db
 .coverage
 htmlcov/
 .ruff_cache/
+
+# Journal manuscript (under preparation for submission; kept local, not published here)
+research/submission/
+research/journal_selection.md
+research/paper_draft.md
+research/paper_penjelasan_id.md
